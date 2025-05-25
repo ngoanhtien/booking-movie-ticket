@@ -43,7 +43,7 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Generating QR code for payment: {}", paymentRequest);
         
         // Tạo ID thanh toán
-        String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 8);
+        String paymentId = "PAY" + UUID.randomUUID().toString().substring(0, 8);
         
         // Tính thời gian hết hạn (5 phút)
         long expiryTime = LocalDateTime.now().plusMinutes(5).toInstant(ZoneOffset.UTC).toEpochMilli();
