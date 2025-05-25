@@ -17,7 +17,8 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Long
     /**
      * Find all seats for a specific showtime
      */
-    List<ShowtimeSeat> findByShowtime(Showtime showtime);
+    List<ShowtimeSeat> findByShowtimeAndIsDeleted(Showtime showtime,
+                                                  boolean isDeleted);
 
     /**
      * Find all seats for a specific showtime using scheduleId and roomId

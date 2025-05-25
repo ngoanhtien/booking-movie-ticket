@@ -92,6 +92,7 @@ public class BookingServiceImpl implements BookingService {
                 showtimeSeat.setSeat(seat);
                 showtimeSeat.setShowtime(showtime);
                 showtimeSeat.setPrice(0.0);
+                showtimeSeat.setIsDeleted(false);
                 showtimeSeat.setStatus(StatusSeat.AVAILABLE);
                 seatsToBook.add(showtimeSeat);
             }
