@@ -32,10 +32,16 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Long
      * @param ids List of ShowtimeSeat IDs to find and lock.
      * @return List of locked ShowtimeSeat entities.
      */
-    @Query("SELECT ss FROM ShowtimeSeat ss WHERE ss.seat.id IN :ids" +
-            " and  ss.showtime.schedule.id = :scheduleId " +
-            "AND ss.seat.room.id = :roomId " +
-            "and ss.isDeleted = :isDeleted " )
+    @Query(value = "SELECT ss.*\n" +
+            "FROM showtime_seat ss   \n" +
+            "inner join seats s2  on s2.seat_id =ss.seat_id \n" +
+            "inner join schedules sc on sc.schedule_id=ss.schedule_id \n" +
+            "inner join rooms r  on r.room_id =ss.room_id \n" +
+            "WHERE \n" +
+            "\ts2.seat_id IN :ids \n" +
+            "  AND sc.schedule_id = :scheduleId \n" +
+            "  AND r.room_id = :roomId \n" +
+            "  and ss.is_deleted  = :isDeleted "  ,nativeQuery = true)
     List<ShowtimeSeat> findAllByIdsForUpdate(@Param("ids") List<Long> ids,
                                               @Param("scheduleId") Long scheduleId,
                                               @Param("roomId") Long roomId,
