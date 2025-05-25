@@ -10,12 +10,14 @@ import com.booking.movieticket.entity.enums.StatusMovie;
 import com.booking.movieticket.entity.enums.StatusSeat;
 import com.booking.movieticket.entity.enums.TypeSeat;
 import com.booking.movieticket.exception.AppException;
-import com.booking.movieticket.security.jwt.DomainUserDetails;
 import com.booking.movieticket.service.CacheSeatService;
 import com.booking.movieticket.service.ShowtimeService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,26 +33,17 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
+@RequiredArgsConstructor
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 @RequestMapping("/api/v1/showtime")
 @CrossOrigin(origins = "*")
 public class ShowtimeController {
 
-    private final ShowtimeService showtimeService;
+    private ShowtimeService showtimeService;
 
-    @Autowired
     private EntityManager entityManager;
 
     private CacheSeatService cacheSeatService;
-    @Autowired
-    public ShowtimeController(ShowtimeService showtimeService) {
-        this.showtimeService = showtimeService;
-    }
-
-    @GetMapping("/public/ping")
-    public ResponseEntity<String> pingPublic() {
-        log.info("Public ping endpoint /showtime/public/ping called!");
-        return ResponseEntity.ok("Pong from /showtime/public/ping!");
-    }
 
     /**
      * Get all showtimes for a specific movie on a specific date
@@ -119,127 +112,6 @@ public class ShowtimeController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>("Error retrieving showtime detail", null));
-        }
-    }
-
-    // Endpoint tạm thời để thêm lịch chiếu cho phim ID 8
-    @GetMapping("/add-sample-showtimes")
-    @Transactional
-    public ResponseEntity<ApiResponse<?>> addSampleShowtimes() {
-        try {
-            // Thêm lịch chiếu cho phim ID 8
-            LocalDate today = LocalDate.now();
-            LocalDate tomorrow = today.plusDays(1);
-
-            // Danh sách thời gian chiếu
-            LocalTime[] times = {
-                    LocalTime.of(10, 0),
-                    LocalTime.of(13, 30),
-                    LocalTime.of(17, 0)
-            };
-
-            // Phòng chiếu
-            Long[] roomIds = {1L, 3L};
-
-            List<String> addedShowtimes = new ArrayList<>();
-
-            // Tạo lịch chiếu cho hôm nay và ngày mai
-            for (LocalDate date : new LocalDate[]{today, tomorrow}) {
-                for (LocalTime time : times) {
-                    // Tạo schedule mới
-                    Schedule schedule = new Schedule();
-                    schedule.setDate(date);
-                    schedule.setTimeStart(time);
-
-                    // Tìm phim có ID 8
-                    Movie movie = entityManager.find(Movie.class, 8L);
-                    if (movie == null) {
-                        return ResponseEntity.ok(new ApiResponse<>("Movie with ID 8 not found", null));
-                    }
-
-                    schedule.setMovie(movie);
-                    schedule.setIsDeleted(false); // Set isDeleted to false for new schedule
-
-                    // Lưu schedule
-                    entityManager.persist(schedule);
-
-                    // Tạo showtime cho mỗi phòng
-                    for (Long roomId : roomIds) {
-                        Room room = entityManager.find(Room.class, roomId);
-                        if (room != null) {
-                            // KIỂM TRA SỰ TỒN TẠI CỦA SHOWTIME
-                            Query checkQuery = entityManager.createQuery(
-                                    "SELECT COUNT(st) FROM Showtime st WHERE st.schedule.id = :scheduleId AND st.room.id = :roomId");
-                            checkQuery.setParameter("scheduleId", schedule.getId());
-                            checkQuery.setParameter("roomId", roomId);
-                            Long count = (Long) checkQuery.getSingleResult();
-
-                            if (count == 0) { // Chỉ tạo nếu Showtime chưa tồn tại
-                                Showtime showtime = new Showtime();
-                                ShowtimeId showtimeId = new ShowtimeId();
-                                showtimeId.setScheduleId(schedule.getId());
-                                showtimeId.setRoomId(roomId);
-
-                                showtime.setId(showtimeId);
-                                showtime.setSchedule(schedule);
-                                showtime.setRoom(room);
-                                showtime.setFormat(room.getRoomType().toString());
-                                showtime.setIsDeleted(false);
-
-                                entityManager.persist(showtime);
-
-                                Query seatQuery = entityManager.createQuery("SELECT s FROM Seat s WHERE s.room.id = :roomId");
-                                seatQuery.setParameter("roomId", roomId);
-                                List<Seat> seats = seatQuery.getResultList();
-
-                                for (Seat seat : seats) {
-                                    // CHECK IF ShowtimeSeat ALREADY EXISTS
-                                    ShowtimeSeat existingShowtimeSeat = null;
-                                    try {
-                                        Query findExistingSeatQuery = entityManager.createQuery(
-                                                "SELECT ss FROM ShowtimeSeat ss WHERE ss.showtime.id.scheduleId = :scheduleId AND ss.showtime.id.roomId = :roomId AND ss.seat.id = :seatId");
-                                        findExistingSeatQuery.setParameter("scheduleId", schedule.getId());
-                                        findExistingSeatQuery.setParameter("roomId", room.getId());
-                                        findExistingSeatQuery.setParameter("seatId", seat.getId());
-                                        existingShowtimeSeat = (ShowtimeSeat) findExistingSeatQuery.getSingleResult();
-                                    } catch (jakarta.persistence.NoResultException nre) {
-                                        // Expected if it doesn't exist
-                                    }
-
-                                    if (existingShowtimeSeat == null) {
-                                        ShowtimeSeat showtimeSeat = new ShowtimeSeat();
-                                        showtimeSeat.setShowtime(showtime);
-                                        showtimeSeat.setSeat(seat);
-                                        showtimeSeat.setStatus(StatusSeat.AVAILABLE);
-
-                                        double basePrice = 100000;
-                                        if (seat.getTypeSeat() == TypeSeat.VIP) {
-                                            basePrice += 20000;
-                                        } else if (seat.getTypeSeat() == TypeSeat.DOUBLE) {
-                                            basePrice += 40000;
-                                        }
-                                        showtimeSeat.setPrice(basePrice);
-                                        entityManager.persist(showtimeSeat);
-                                    } else {
-                                        log.warn("SKIPPED ShowtimeSeat in /add-sample-showtimes - Already exists for ScheduleId: {}, RoomId: {}, Seat: {}. Status: {}",
-                                                schedule.getId(), room.getId(), seat.getId(), existingShowtimeSeat.getStatus());
-                                    }
-                                }
-
-                                addedShowtimes.add(String.format("CREATED - Date: %s, Time: %s, Room: %s, ScheduleId: %d", date, time, room.getName(), schedule.getId()));
-                                log.info("CREATED - Showtime for ScheduleId: {} and RoomId: {}", schedule.getId(), roomId);
-                            } else {
-                                log.info("SKIPPED - Showtime already exists for ScheduleId: {} and RoomId: {}", schedule.getId(), roomId);
-                                addedShowtimes.add(String.format("SKIPPED - Date: %s, Time: %s, Room: %s, ScheduleId: %d", date, time, room.getName(), schedule.getId()));
-                            }
-                        }
-                    }
-                }
-            }
-
-            return ResponseEntity.ok(new ApiResponse<>("Added sample showtimes for movie ID 8", addedShowtimes));
-        } catch (Exception e) {
-            return ResponseEntity.ok(new ApiResponse<>("Error adding sample showtimes: " + e.getMessage(), null));
         }
     }
 
