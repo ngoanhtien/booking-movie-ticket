@@ -2,19 +2,25 @@ package com.booking.movieticket.service.impl;
 
 import com.booking.movieticket.configuration.payment.SePayConfig;
 import com.booking.movieticket.dto.request.PaymentRequest;
+import com.booking.movieticket.dto.request.SeatReservationRequest;
 import com.booking.movieticket.dto.response.QrCodeResponse;
+import com.booking.movieticket.dto.response.SeatReservationResponse;
+import com.booking.movieticket.entity.Booking;
+import com.booking.movieticket.repository.BookingRepository;
 import com.booking.movieticket.service.BookingService;
 import com.booking.movieticket.service.PaymentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -25,7 +31,10 @@ public class PaymentServiceImpl implements PaymentService {
 
     SePayConfig sePayConfig;
     BookingService bookingService;
-    
+    BookingRepository bookingRepository;
+    SimpMessagingTemplate messagingTemplate;
+
+
     // Trong môi trường thực tế, cần lưu trạng thái này vào database
     private static final Map<String, String> paymentStatusMap = new HashMap<>();
 
@@ -49,34 +58,32 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("Unsupported QR payment method: " + paymentMethod);
         }
     }
-    
+
     private QrCodeResponse generateSePayQrCode(PaymentRequest paymentRequest, String paymentId, long expiryTime) {
         // Tạo URL thanh toán SePay
         String merchantId = sePayConfig.getMerchantId();
         String callbackUrl = sePayConfig.getCallbackUrl();
-        
+
         // Giả định và tạo URL QR code cho SePay (trong thực tế cần tích hợp với API của SePay)
-        String qrContent = String.format("https://gr-sepay.vn/log?key=%s&amount=%s&id=%s", 
-                "VPDGY4XfU1HdNkmup9MRma8", // Mã merchant key giả định
+        String qrContent = String.format("https://qr.sepay.vn/img?acc=32271002004&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
+                //  "VPDGY4XfU1HdNkmup9MRma8", // Mã merchant key giả định
                 paymentRequest.getAmount(),
                 paymentId);
-        
+
         // URL ảnh QR code (trong thực tế sẽ được tạo bởi API của SePay hoặc thư viện QR generator)
-        String qrImageUrl = String.format("https://api.qrserver.com/v1/create-qr-code/?data=%s&size=200x200", qrContent);
-        
+        //String qrImageUrl = String.format("https://api.qrserver.com/v1/create-qr-code/?data=%s&size=200x200", qrContent);
         // Mã HTML để nhúng QR code
-        String htmlCode = String.format("<img src=\"%s\" alt=\"Payment QR Code\" />", qrImageUrl);
-        
+        String htmlCode = String.format("<img src=\"%s\" alt=\"Payment QR Code\" />", qrContent);
+
         // Cập nhật trạng thái thanh toán (PENDING)
         paymentStatusMap.put(paymentId, "PENDING");
-        
+
         return QrCodeResponse.builder()
-                .qrImageUrl(qrImageUrl)
+                .qrImageUrl(qrContent)
                 .qrContent(qrContent)
                 .provider("SEPAY")
                 .paymentId(paymentId)
                 .expiryTime(expiryTime)
-                .bookingId(paymentRequest.getBookingId())
                 .amount(paymentRequest.getAmount())
                 .htmlCode(htmlCode)
                 .build();
@@ -103,7 +110,6 @@ public class PaymentServiceImpl implements PaymentService {
                 .provider("MOMO")
                 .paymentId(paymentId)
                 .expiryTime(expiryTime)
-                .bookingId(paymentRequest.getBookingId())
                 .amount(paymentRequest.getAmount())
                 .htmlCode(htmlCode)
                 .build();
@@ -119,10 +125,22 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public boolean updatePaymentStatus(String paymentId, String status) {
         log.info("Updating payment status for paymentId: {} to {}", paymentId, status);
-        paymentStatusMap.put(paymentId, status);
+        Optional<Booking> byPaymentId = bookingRepository.findByPaymentId(paymentId);
+        if (byPaymentId.isEmpty()||byPaymentId.get().getIsDeleted()==true) {
+            log.warn("No booking found for paymentId: {}", paymentId);
+            return false;
+        }
+        byPaymentId.get().setPaymentStatus(status);
+        Booking save = bookingRepository.save(byPaymentId.get());
+        socketPayment(save);
         return true;
     }
+    public void socketPayment(
+            Booking booking
+    ) {
+        messagingTemplate.convertAndSend("/topic/booking", booking); //messagingTemplate;
 
+    }
     @Override
     public boolean cancelPayment(String paymentId) {
         log.info("Cancelling payment for paymentId: {}", paymentId);

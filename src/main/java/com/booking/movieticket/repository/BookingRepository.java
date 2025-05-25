@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, Long> {
@@ -55,4 +56,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
            "WHERE b.user.id = :userId " +
            "ORDER BY b.bookingTime DESC")
     List<Booking> findByUserIdWithDetails(@Param("userId") Long userId);
-} 
+
+
+    Optional<Booking> findByPaymentId(
+        String paymentId
+    );
+}

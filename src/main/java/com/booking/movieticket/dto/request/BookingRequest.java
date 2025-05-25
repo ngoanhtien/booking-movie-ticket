@@ -14,6 +14,7 @@ import java.util.List;
 public class BookingRequest {
     private Long scheduleId;
     private Long roomId;
+    private String paymentId;
     private List<Long> seatIds;
     private List<FoodOrderItem> foodItems;
 
