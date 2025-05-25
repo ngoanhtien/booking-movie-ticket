@@ -521,8 +521,7 @@ public class ShowtimeController {
     @GetMapping("/seats/layout")
     public ResponseEntity<ApiResponse<?>> getSeatLayout(
             @RequestParam Long scheduleId,
-            @RequestParam Long roomId,
-            DomainUserDetails domainUserDetails) {
+            @RequestParam Long roomId) {
         log.info("Getting seat layout for scheduleId: {} and roomId: {}", scheduleId, roomId);
         try {
             // Lấy thông tin chi tiết showtime bằng service đã có
@@ -530,7 +529,6 @@ public class ShowtimeController {
 
             // Lấy danh sách ghế từ ShowtimeDetailResponse
             List<ShowtimeDetailResponse.SeatInfo> seats = showtimeDetail.getSeats();
-            Long userId = domainUserDetails.getUserId();
             Long seatId = 0L;
             //Loop seatId
             for (ShowtimeDetailResponse.SeatInfo seat : seats) {
