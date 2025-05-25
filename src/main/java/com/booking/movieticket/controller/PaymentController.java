@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @RestController
@@ -41,16 +43,22 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<?>> paymentWebhook(
             @RequestBody Map<String, String> payload) {
         log.info("Received payment webhook: {}", payload);
-        
-        String paymentId = payload.get("paymentId");
+
+        String paymentId = payload.get("content");
         String status = payload.get("status");
-        
-        if (paymentId == null || status == null) {
+
+        Pattern pattern = Pattern.compile("PAY[^.]+");
+        Matcher matcher = pattern.matcher(paymentId);
+
+        if (!matcher.find()) {
             return ResponseEntity.badRequest().body(new ApiResponse<>("Invalid webhook payload", null));
         }
-        
-        boolean updated = paymentService.updatePaymentStatus(paymentId, status);
-        return ResponseEntity.ok(new ApiResponse<>("Payment status updated", Map.of("updated", updated)));
+        else {
+            paymentId = matcher.group();
+
+            boolean updated = paymentService.updatePaymentStatus(paymentId, "PAID");
+            return ResponseEntity.ok(new ApiResponse<>("Payment status updated", Map.of("updated", updated)));
+        }
     }
 
     @PostMapping("/cancel/{paymentId}")

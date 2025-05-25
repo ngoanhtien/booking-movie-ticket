@@ -57,4 +57,7 @@ public class Booking extends BaseEntity {
 
     @Column(name = "payment_status")
     private String paymentStatus;
+
+    @Column(name = "payment_id")
+    private String paymentId;
 } 
