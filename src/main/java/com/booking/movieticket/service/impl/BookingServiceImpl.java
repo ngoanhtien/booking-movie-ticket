@@ -75,7 +75,7 @@ public class BookingServiceImpl implements BookingService {
             List<Long> selectedShowtimeSeatIds = bookingRequest.getSeatIds();
             List<ShowtimeSeat> seatsToBook = showtimeSeatRepository.findAllByIdsForUpdate(selectedShowtimeSeatIds,
                     bookingRequest.getScheduleId(),
-                    bookingRequest.getRoomId());
+                    bookingRequest.getRoomId(),false);
 
             // NEW LOGGING: Check if all seats were found
             log.info("Found {} seats out of {} requested", seatsToBook.size(), selectedShowtimeSeatIds.size());
