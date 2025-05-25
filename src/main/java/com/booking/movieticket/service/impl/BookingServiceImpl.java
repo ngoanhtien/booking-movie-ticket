@@ -20,6 +20,7 @@ import com.booking.movieticket.service.SeatSocketService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -121,7 +122,7 @@ public class BookingServiceImpl implements BookingService {
             }
             log.info("Total seat price: {}", totalSeatPrice);
             try {
-                seatsToBook = showtimeSeatRepository.saveAll(seatsToBook);
+                seatsToBook = showtimeSeatRepository.saveAllAndFlush(seatsToBook);
                 log.info("SUCCESS: All {} ShowtimeSeat entities updated and saved.", seatsToBook.size());
                 for (ShowtimeSeat seat : seatsToBook) {
                     log.info("  PERSISTED ShowtimeSeat ID: {}, Status: {}, Linked Booking ID (from seat.getBooking()): {}",
@@ -474,5 +475,26 @@ public class BookingServiceImpl implements BookingService {
         SeatReservationResponse seatReservationResponse = seatSocketService.sendSeatReservationResponse(request, roomId, scheduleId);
         messagingTemplate.convertAndSend("/topic/seats", seatReservationResponse); //messagingTemplate;
 
+    }
+
+    @Scheduled(fixedDelay = 60000) // Run every minute
+    @Transactional // Added @Transactional to allow database access
+    public void checkBookingPaid() {
+        Date now = new Date();
+        List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now, false);
+
+        List<Long> collect = unpaid.stream().map(Booking::getId).collect(Collectors.toList());
+
+        List<ShowtimeSeat> byBookingId = showtimeSeatRepository.findByBookingId(collect, false);
+
+        for(Booking booking: unpaid){
+            booking.setIsDeleted(true);
+        }
+        bookingRepository.saveAll(unpaid);
+
+        for(ShowtimeSeat seat: byBookingId){
+            seat.setIsDeleted(true);
+        }
+        showtimeSeatRepository.saveAll(byBookingId);
     }
 }

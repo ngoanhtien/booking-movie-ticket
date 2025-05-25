@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -61,4 +62,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByPaymentId(
         String paymentId
     );
+    @Query("SELECT b FROM Booking b WHERE b.paymentStatus = :status AND b.createdAt < :time AND b.isDeleted = :isDeleted")
+    List<Booking> findByPaymentStatusAndCreatedAtBefore(@Param("status") String status, @Param("time") Date time, @Param("isDeleted") boolean isDeleted);
 }
