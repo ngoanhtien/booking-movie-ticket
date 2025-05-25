@@ -33,7 +33,8 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Long
      */
     @Query("SELECT ss FROM ShowtimeSeat ss WHERE ss.seat.id IN :ids" +
             " and  ss.showtime.schedule.id = :scheduleId " +
-            "AND ss.seat.room.id = :roomId " )
+            "AND ss.seat.room.id = :roomId " +
+            "and ss.isDeleted = false " )
     List<ShowtimeSeat> findAllByIdsForUpdate(@Param("ids") List<Long> ids,
                                               @Param("scheduleId") Long scheduleId,
                                               @Param("roomId") Long roomId);
