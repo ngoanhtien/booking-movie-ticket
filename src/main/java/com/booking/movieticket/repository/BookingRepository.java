@@ -58,7 +58,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
            "ORDER BY b.bookingTime DESC")
     List<Booking> findByUserIdWithDetails(@Param("userId") Long userId);
 
-
+@Query(value = "select * from bookings b where b.payment_id = :paymentId ",nativeQuery = true)
     Optional<Booking> findByPaymentId(
         String paymentId
     );
