@@ -69,6 +69,7 @@ public class BookingServiceImpl implements BookingService {
             Room room = showtime.getRoom();
             Movie movie = schedule.getMovie();
             Branch branch = room.getBranch();
+            String  paymentId = bookingRequest.getPaymentId();
 
             log.info("Retrieving selected ShowtimeSeats...");
             List<Long> selectedShowtimeSeatIds = bookingRequest.getSeatIds();
@@ -160,7 +161,8 @@ public class BookingServiceImpl implements BookingService {
             newBooking.setBookingTime(LocalDateTime.now());
             newBooking.setBookingCode(generateBookingCode());
             newBooking.setPaymentMethod("CASH"); // For testing, set default payment method
-            newBooking.setPaymentStatus("PAID"); // For testing, set default payment status
+            newBooking.setPaymentStatus("UNPAID"); // For testing, set default payment status
+            newBooking.setPaymentId(paymentId); // For testing, set default payment status
             log.debug("New Booking entity populated (pre-save): User={}, Showtime={}-{}. Code={}, Amount={}",
                 user.getId(), showtime.getId().getScheduleId(), showtime.getId().getRoomId(), newBooking.getBookingCode(), finalTotalAmount);
 
