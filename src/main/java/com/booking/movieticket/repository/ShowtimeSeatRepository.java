@@ -47,6 +47,6 @@ public interface ShowtimeSeatRepository extends JpaRepository<ShowtimeSeat, Long
                                               @Param("roomId") Long roomId,
                                               @Param("isDeleted") Boolean isDeleted);
 
-    @Query("SELECT ss FROM ShowtimeSeat ss WHERE ss.booking.id IN :bookingList AND ss.isDeleted = :isDeleted" )
+    @Query("SELECT ss FROM ShowtimeSeat ss WHERE ss.booking.id IN :bookingList AND (ss.isDeleted IS NULL OR ss.isDeleted = :isDeleted)")
     List<ShowtimeSeat> findByBookingId(@Param("bookingList") List<Long> bookingList, @Param("isDeleted") Boolean isDeleted);
 }

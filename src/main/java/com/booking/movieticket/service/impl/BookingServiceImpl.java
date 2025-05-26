@@ -24,6 +24,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -480,17 +482,18 @@ public class BookingServiceImpl implements BookingService {
     @Scheduled(fixedDelay = 60000) // Run every minute
     @Transactional // Added @Transactional to allow database access
     public void checkBookingPaid() {
-        Date now = new Date();
-        List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now, false);
-
-        List<Long> collect = unpaid.stream().map(Booking::getId).collect(Collectors.toList());
+        Instant now = Instant.now().minus(Duration.ofMinutes(5));
+        List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now);
+        List<Booking> filtered = unpaid.stream()
+                .filter(booking -> !Boolean.TRUE.equals(booking.getIsDeleted()))
+                .collect(Collectors.toUnmodifiableList());        List<Long> collect = unpaid.stream().map(Booking::getId).collect(Collectors.toList());
 
         List<ShowtimeSeat> byBookingId = showtimeSeatRepository.findByBookingId(collect, false);
 
-        for(Booking booking: unpaid){
+        for(Booking booking: filtered){
             booking.setIsDeleted(true);
         }
-        bookingRepository.saveAll(unpaid);
+        bookingRepository.saveAll(filtered);
 
         for(ShowtimeSeat seat: byBookingId){
             seat.setIsDeleted(true);
