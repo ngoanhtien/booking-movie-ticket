@@ -2,9 +2,7 @@ package com.booking.movieticket.service.impl;
 
 import com.booking.movieticket.configuration.payment.SePayConfig;
 import com.booking.movieticket.dto.request.PaymentRequest;
-import com.booking.movieticket.dto.request.SeatReservationRequest;
 import com.booking.movieticket.dto.response.QrCodeResponse;
-import com.booking.movieticket.dto.response.SeatReservationResponse;
 import com.booking.movieticket.entity.Booking;
 import com.booking.movieticket.repository.BookingRepository;
 import com.booking.movieticket.service.BookingService;
@@ -43,7 +41,7 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Generating QR code for payment: {}", paymentRequest);
         
         // Tạo ID thanh toán
-        String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 8);
+        String paymentId = "PAY" + UUID.randomUUID().toString().substring(0, 8);
         
         // Tính thời gian hết hạn (5 phút)
         long expiryTime = LocalDateTime.now().plusMinutes(5).toInstant(ZoneOffset.UTC).toEpochMilli();
@@ -125,15 +123,15 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public boolean updatePaymentStatus(String paymentId, String status) {
         log.info("Updating payment status for paymentId: {} to {}", paymentId, status);
-        Optional<Booking> byPaymentId = bookingRepository.findByPaymentId(paymentId);
-        if (byPaymentId.isEmpty()||byPaymentId.get().getIsDeleted()==true) {
-            log.warn("No booking found for paymentId: {}", paymentId);
-            return false;
+        Optional<Booking> byPaymentId = bookingRepository.checkPaymentId(paymentId);
+        if (byPaymentId.isPresent()&& byPaymentId.get().getIsDeleted()!=true) {
+            byPaymentId.get().setPaymentStatus(status);
+            Booking save = bookingRepository.save(byPaymentId.get());
+            socketPayment(save);
+            return true;
         }
-        byPaymentId.get().setPaymentStatus(status);
-        Booking save = bookingRepository.save(byPaymentId.get());
-        socketPayment(save);
-        return true;
+
+        return false;
     }
     public void socketPayment(
             Booking booking

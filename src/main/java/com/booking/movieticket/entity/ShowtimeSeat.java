@@ -12,10 +12,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "showtime_seat",
-        uniqueConstraints = {
-                @UniqueConstraint(columnNames = {"seat_id", "schedule_id", "room_id"})
-        }
+@Table(name = "showtime_seat"
 )
 @Getter
 @Setter

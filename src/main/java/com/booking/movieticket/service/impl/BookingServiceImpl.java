@@ -20,9 +20,12 @@ import com.booking.movieticket.service.SeatSocketService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -75,7 +78,7 @@ public class BookingServiceImpl implements BookingService {
             List<Long> selectedShowtimeSeatIds = bookingRequest.getSeatIds();
             List<ShowtimeSeat> seatsToBook = showtimeSeatRepository.findAllByIdsForUpdate(selectedShowtimeSeatIds,
                     bookingRequest.getScheduleId(),
-                    bookingRequest.getRoomId());
+                    bookingRequest.getRoomId(),false);
 
             // NEW LOGGING: Check if all seats were found
             log.info("Found {} seats out of {} requested", seatsToBook.size(), selectedShowtimeSeatIds.size());
@@ -92,6 +95,7 @@ public class BookingServiceImpl implements BookingService {
                 showtimeSeat.setSeat(seat);
                 showtimeSeat.setShowtime(showtime);
                 showtimeSeat.setPrice(0.0);
+                showtimeSeat.setIsDeleted(false);
                 showtimeSeat.setStatus(StatusSeat.AVAILABLE);
                 seatsToBook.add(showtimeSeat);
             }
@@ -120,7 +124,7 @@ public class BookingServiceImpl implements BookingService {
             }
             log.info("Total seat price: {}", totalSeatPrice);
             try {
-                seatsToBook = showtimeSeatRepository.saveAll(seatsToBook);
+                seatsToBook = showtimeSeatRepository.saveAllAndFlush(seatsToBook);
                 log.info("SUCCESS: All {} ShowtimeSeat entities updated and saved.", seatsToBook.size());
                 for (ShowtimeSeat seat : seatsToBook) {
                     log.info("  PERSISTED ShowtimeSeat ID: {}, Status: {}, Linked Booking ID (from seat.getBooking()): {}",
@@ -473,5 +477,28 @@ public class BookingServiceImpl implements BookingService {
         SeatReservationResponse seatReservationResponse = seatSocketService.sendSeatReservationResponse(request, roomId, scheduleId);
         messagingTemplate.convertAndSend("/topic/seats", seatReservationResponse); //messagingTemplate;
 
+    }
+
+    @Scheduled(fixedDelay = 60000) // Run every minute
+    @Transactional // Added @Transactional to allow database access
+    public void checkBookingPaid() {
+        Instant now = Instant.now().minus(Duration.ofMinutes(5));
+        List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now);
+        List<Booking> filtered = unpaid.stream()
+                .filter(booking -> !Boolean.TRUE.equals(booking.getIsDeleted()))
+                .collect(Collectors.toUnmodifiableList());
+        List<Long> collect = filtered.stream().map(Booking::getId).collect(Collectors.toList());
+
+        List<ShowtimeSeat> byBookingId = showtimeSeatRepository.findByBookingId(collect, false);
+
+        for(Booking booking: filtered){
+            booking.setIsDeleted(true);
+        }
+        bookingRepository.saveAll(filtered);
+
+        for(ShowtimeSeat seat: byBookingId){
+            seat.setIsDeleted(true);
+        }
+        showtimeSeatRepository.saveAll(byBookingId);
     }
 }

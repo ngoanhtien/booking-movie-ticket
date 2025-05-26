@@ -225,7 +225,7 @@ public class ShowtimeServiceImpl implements ShowtimeService {
             Movie movie = schedule.getMovie();
 
             // Get all seats for this showtime
-            List<ShowtimeSeat> showtimeSeats = showtimeSeatRepository.findByShowtime(showtime);
+            List<ShowtimeSeat> showtimeSeats = showtimeSeatRepository.findByShowtimeAndIsDeleted(showtime,false);
 
             // Calculate end time based on movie duration
             LocalTime startTime = schedule.getTimeStart();

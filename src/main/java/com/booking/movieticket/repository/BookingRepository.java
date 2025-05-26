@@ -6,8 +6,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -46,19 +46,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     
     @Query("SELECT b FROM Booking b " +
            "JOIN FETCH b.user u " +
-           "JOIN FETCH b.showtime s " +
-           "JOIN FETCH s.schedule sched " +
-           "JOIN FETCH sched.movie m " +
-           "JOIN FETCH s.room r " +
-           "JOIN FETCH r.branch br " +
-           "JOIN FETCH br.cinema c " +
-           "LEFT JOIN FETCH b.showtimeSeats ss " +
-           "WHERE b.user.id = :userId " +
-           "ORDER BY b.bookingTime DESC")
+           "JOIN FETCH b.showtime s " + "JOIN FETCH s.schedule sched " + "JOIN FETCH sched.movie m " + "JOIN FETCH s.room r " + "JOIN FETCH r.branch br " + "JOIN FETCH br.cinema c " + "LEFT JOIN FETCH b.showtimeSeats ss " + "WHERE b.user.id = :userId " + "ORDER BY b.bookingTime DESC")
     List<Booking> findByUserIdWithDetails(@Param("userId") Long userId);
 
+    @Query(value = "select * from bookings b where b.payment_id = :paymentId ", nativeQuery = true)
+    Optional<Booking> checkPaymentId(@Param("paymentId") String paymentId);
 
-    Optional<Booking> findByPaymentId(
-        String paymentId
-    );
+    @Query("SELECT b FROM Booking b WHERE b.paymentStatus = :status AND b.createdAt < :time ")
+    List<Booking> findByPaymentStatusAndCreatedAtBefore(@Param("status") String status, @Param("time") Instant time);
 }
