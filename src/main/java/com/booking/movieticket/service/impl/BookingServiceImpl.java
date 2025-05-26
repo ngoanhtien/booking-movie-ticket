@@ -76,29 +76,16 @@ public class BookingServiceImpl implements BookingService {
 
             log.info("Retrieving selected ShowtimeSeats...");
             List<Long> selectedShowtimeSeatIds = bookingRequest.getSeatIds();
-            List<ShowtimeSeat> seatsToBook = showtimeSeatRepository.findAllByIdsForUpdate(selectedShowtimeSeatIds,
-                    bookingRequest.getScheduleId(),
-                    bookingRequest.getRoomId(),false);
+            List<ShowtimeSeat> seatsToBook = showtimeSeatRepository.findAllByIdsForUpdate(selectedShowtimeSeatIds);
 
             // NEW LOGGING: Check if all seats were found
             log.info("Found {} seats out of {} requested", seatsToBook.size(), selectedShowtimeSeatIds.size());
 
-            if (!seatsToBook.isEmpty()) {
+            if (seatsToBook.size() != selectedShowtimeSeatIds.size()) {
                 log.error("CRITICAL: Not all requested seats were found. Requested: {}, Found: {}", selectedShowtimeSeatIds.size(), seatsToBook.size());
                 throw new AppException(ErrorCode.SHOWTIMESEAT_NOT_FOUND);
             }
 
-            for (Long seatId : selectedShowtimeSeatIds) {
-                ShowtimeSeat showtimeSeat = new ShowtimeSeat();
-                Seat seat = new Seat();
-                seat.setId(seatId);
-                showtimeSeat.setSeat(seat);
-                showtimeSeat.setShowtime(showtime);
-                showtimeSeat.setPrice(0.0);
-                showtimeSeat.setIsDeleted(false);
-                showtimeSeat.setStatus(StatusSeat.AVAILABLE);
-                seatsToBook.add(showtimeSeat);
-            }
             // Validate that all seats are available
             log.info("Validating seat availability...");
             for (ShowtimeSeat seat : seatsToBook) {
@@ -118,23 +105,11 @@ public class BookingServiceImpl implements BookingService {
 
             log.info("Calculating seat prices...");
             for (ShowtimeSeat seat : seatsToBook) {
-                    totalSeatPrice += seat.getPrice();
+                totalSeatPrice += seat.getPrice();
                 seat.setStatus(StatusSeat.BOOKED);
                 log.debug("Marked seat {} as BOOKED, price: {}", seat.getId(), seat.getPrice());
             }
             log.info("Total seat price: {}", totalSeatPrice);
-            try {
-                seatsToBook = showtimeSeatRepository.saveAllAndFlush(seatsToBook);
-                log.info("SUCCESS: All {} ShowtimeSeat entities updated and saved.", seatsToBook.size());
-                for (ShowtimeSeat seat : seatsToBook) {
-                    log.info("  PERSISTED ShowtimeSeat ID: {}, Status: {}, Linked Booking ID (from seat.getBooking()): {}",
-                            seat.getId(), seat.getStatus(), (seat.getBooking() != null ? seat.getBooking().getId() : "NULL"));
-                }
-            } catch (Exception e) {
-                log.error("CRITICAL ERROR saving seats: {}", e.getMessage(), e);
-                throw e;
-            }
-
 
             log.info("Processing food items...");
             if (bookingRequest.getFoodItems() != null && !bookingRequest.getFoodItems().isEmpty()) {
@@ -208,6 +183,18 @@ public class BookingServiceImpl implements BookingService {
                 throw e;
             }
 
+            log.info("Attempting to save all {} updated ShowtimeSeat entities (this will persist Booking FK)...", updatedShowtimeSeatsForBookingObject.size());
+            try {
+                savedSeats = showtimeSeatRepository.saveAll(updatedShowtimeSeatsForBookingObject);
+                log.info("SUCCESS: All {} ShowtimeSeat entities updated and saved.", savedSeats.size());
+                for (ShowtimeSeat seat : savedSeats) {
+                    log.info("  PERSISTED ShowtimeSeat ID: {}, Status: {}, Linked Booking ID (from seat.getBooking()): {}",
+                        seat.getId(), seat.getStatus(), (seat.getBooking() != null ? seat.getBooking().getId() : "NULL"));
+                }
+            } catch (Exception e) {
+                log.error("CRITICAL ERROR saving seats: {}", e.getMessage(), e);
+                throw e;
+            }
 
             log.info("Creating new Bill entity for Booking ID: {}...", savedBooking.getId());
             Bill bill = new Bill();
@@ -497,7 +484,7 @@ public class BookingServiceImpl implements BookingService {
         bookingRepository.saveAll(filtered);
 
         for(ShowtimeSeat seat: byBookingId){
-            seat.setIsDeleted(true);
+            seat.setStatus(StatusSeat.AVAILABLE);
         }
         showtimeSeatRepository.saveAll(byBookingId);
     }
