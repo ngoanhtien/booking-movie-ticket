@@ -486,7 +486,8 @@ public class BookingServiceImpl implements BookingService {
         List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now);
         List<Booking> filtered = unpaid.stream()
                 .filter(booking -> !Boolean.TRUE.equals(booking.getIsDeleted()))
-                .collect(Collectors.toUnmodifiableList());        List<Long> collect = unpaid.stream().map(Booking::getId).collect(Collectors.toList());
+                .collect(Collectors.toUnmodifiableList());
+        List<Long> collect = filtered.stream().map(Booking::getId).collect(Collectors.toList());
 
         List<ShowtimeSeat> byBookingId = showtimeSeatRepository.findByBookingId(collect, false);
 
