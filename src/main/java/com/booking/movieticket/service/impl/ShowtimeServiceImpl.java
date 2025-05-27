@@ -276,7 +276,13 @@ public class ShowtimeServiceImpl implements ShowtimeService {
                     })
                     .collect(Collectors.toList());
 
-            response.setSeats(seatInfos);
+            response.setSeats(
+                    seatInfos.stream()
+                            .sorted(Comparator.comparing(ShowtimeDetailResponse.SeatInfo::getRowName)
+                                    .thenComparing(seat -> Integer.parseInt(seat.getColumnName())))
+                            .collect(Collectors.toList())
+            );
+
             log.info("Found {} seats for showtime", seatInfos.size());
 
             return response;

@@ -124,7 +124,7 @@ public class PaymentServiceImpl implements PaymentService {
     public boolean updatePaymentStatus(String paymentId, String status) {
         log.info("Updating payment status for paymentId: {} to {}", paymentId, status);
         Optional<Booking> byPaymentId = bookingRepository.checkPaymentId(paymentId);
-        if (byPaymentId.isPresent()&& byPaymentId.get().getIsDeleted()!=true) {
+        if (byPaymentId.isPresent()&& (byPaymentId.get().getIsDeleted()==null|| byPaymentId.get().getIsDeleted()==false)) {
             byPaymentId.get().setPaymentStatus(status);
             Booking save = bookingRepository.save(byPaymentId.get());
             socketPayment(save);
