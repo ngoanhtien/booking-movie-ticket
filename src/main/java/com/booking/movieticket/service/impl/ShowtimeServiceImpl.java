@@ -264,7 +264,7 @@ public class ShowtimeServiceImpl implements ShowtimeService {
                     .map(showtimeSeat -> {
                         Seat seat = showtimeSeat.getSeat();
                         return ShowtimeDetailResponse.SeatInfo.builder()
-                                .id(seat.getId())
+                                .id(showtimeSeat.getId())
                                 .rowName(seat.getRowName())
                                 .columnName(seat.getColumnName())
                                 .rowScreenLabel(seat.getRowScreenLabel())
