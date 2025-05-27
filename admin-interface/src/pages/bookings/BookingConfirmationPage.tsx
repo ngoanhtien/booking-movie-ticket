@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import {
   Box,
   Container,
@@ -21,6 +21,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import axiosInstance from "../../utils/axios";
+import { SocketContext } from '../../App';
 
 interface RootState {
   auth: {
@@ -73,10 +74,16 @@ const BookingConfirmationPage: React.FC = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { t } = useTranslation();
+  const socket = useContext(SocketContext);
+
+  // Get html from query string if present
+  const searchParams = new URLSearchParams(location.search);
+  const htmlRaw = searchParams.get('html');
+  const htmlDecoded = htmlRaw ? decodeURIComponent(htmlRaw) : null;
 
   // Get state from navigation
   const bookingState = location.state as BookingConfirmationState;
-  const selectedCombos = bookingState.selectedCombos || {};
+  const selectedCombos = bookingState?.selectedCombos || {};
   const comboTotal = bookingState.comboTotal || 0;
   const ticketTotal =
     bookingState.ticketTotal || bookingState.totalPrice - comboTotal;
@@ -89,6 +96,25 @@ const BookingConfirmationPage: React.FC = () => {
 
   // Get authentication state
   const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+
+  // Listen to /topic/booking for payment success
+  useEffect(() => {
+    if (!socket || !socket.connected || bookingComplete) return;
+    const subscription = socket.subscribe('/topic/booking', (message) => {
+      try {
+        // You can parse and check message.body if needed
+        setBookingComplete(true);
+        toast.success('Thanh toán thành công!');
+      } catch (err) {
+        // ignore
+      }
+    });
+    return () => {
+      if (subscription && typeof subscription.unsubscribe === 'function') {
+        subscription.unsubscribe();
+      }
+    };
+  }, [socket && socket.connected, bookingComplete]);
 
   // Handle back button click
   const handleBack = () => {
@@ -575,24 +601,23 @@ const BookingConfirmationPage: React.FC = () => {
                   </Typography>
                 </Paper>
 
-                <Box sx={{ mt: 4, display: "flex", justifyContent: "center" }}>
-                  {/* <Button 
-                    variant="contained" 
-                    color="primary"
-                    size="large"
-                    onClick={handleConfirmBooking}
-                    disabled={loading}
-                    sx={{ 
-                      px: 6, 
-                      py: 1.5,
-                      borderRadius: '8px',
-                      fontSize: '1.1rem'
-                    }}
-                  >
-                    Xác nhận và thanh toán
-                  </Button> */}
+                <Box sx={{ mt: 4, display: "flex", flexDirection: 'column', alignItems: 'center', justifyContent: "center" }}>
+                  {/* Payment status message */}
+                  {bookingComplete ? (
+                    <Alert severity="success" sx={{ mb: 2, width: 400, maxWidth: '100%' }}>
+                      Thanh toán thành công!
+                    </Alert>
+                  ) : (
+                    <Alert severity="info" sx={{ mb: 2, width: 400, maxWidth: '100%' }}>
+                      Đang chờ thanh toán. Thanh toán chỉ có hiệu lực trong vòng 5p
+                    </Alert>
+                  )}
                   <div style={{ width: 400, height: 400 }}>
-                  <img style={{ width: '100%', height: '100%' }} src="https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=MBBank&amount=10000000&des=hfdjsfdsk&template=compact"></img>
+                    {htmlDecoded ? (
+                      <div dangerouslySetInnerHTML={{ __html: htmlDecoded }} style={{ width: '100%', height: '100%' }} />
+                    ) : (
+                      <img style={{ width: '100%', height: '100%' }} src="https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=MBBank&amount=10000000&des=hfdjsfdsk&template=compact" alt="QR Code" />
+                    )}
                   </div>
                 </Box>
               </Box>
