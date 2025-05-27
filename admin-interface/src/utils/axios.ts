@@ -154,7 +154,7 @@ function processTokenResponse(responseData: unknown): string {
 // Create axios instance with enhanced debugging
 const axiosInstance = axios.create({
   baseURL: '',
-  timeout: 30000,
+  timeout: 300000,
   transformResponse: [(data) => {
     // Try to parse JSON response while handling circular references
     if (typeof data === 'string') {

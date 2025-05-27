@@ -25,6 +25,8 @@ import IconButton from '@mui/material/IconButton';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { SocketContext } from '../../App';
+import { bookingService } from '../../services/bookingService';
+import Popover from '@mui/material/Popover';
 
 // Định nghĩa enums và interfaces
 enum SeatStatus {
@@ -41,6 +43,7 @@ interface Seat {
   status: SeatStatus;
   type: 'REGULAR' | 'VIP' | 'COUPLE' | 'SWEETBOX' | 'AISLE';
   price: number;
+  userId?: string | number | null;
 }
 
 interface ShowtimeInfo {
@@ -57,26 +60,69 @@ interface RootState {
   auth: {
     isAuthenticated: boolean;
     token: string | null;
+    user: {
+      id: string | number;
+      email: string;
+      fullName?: string;
+      name?: string;
+      role: string;
+    } | null;
   };
 }
 
-// Mock combo data
-const comboList = [
-  {
-    id: 'combo1',
-    name: 'Beta Combo 69oz',
-    price: 68000,
-    description: 'TIẾT KIỆM 28K!!! Gồm: 1 Bắp (69oz) + 1 Nước có gaz (22oz)',
-    image: 'https://i.imgur.com/0Q9QZbK.png', // Example image
-  },
-  {
-    id: 'combo2',
-    name: 'Sweet Combo 69oz',
-    price: 88000,
-    description: 'TIẾT KIỆM 46K!!! Gồm: 1 Bắp (69oz) + 2 Nước có gaz (22oz)',
-    image: 'https://i.imgur.com/0Q9QZbK.png', // Example image
-  },
-];
+// Add this helper at the top level, outside the component
+const allowedTypes: Seat['type'][] = ['REGULAR', 'VIP', 'COUPLE', 'SWEETBOX', 'AISLE'];
+function isAllowedType(type: any): type is Seat['type'] {
+  return allowedTypes.includes(type);
+}
+
+// Add/restore normalization helpers at the top of the file:
+const ROW_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const COL_COUNT = 12;
+
+// Map API seat type to UI seat type
+function mapApiTypeToSeatType(typeSeat: string): Seat['type'] {
+  switch (typeSeat) {
+    case 'VIP':
+      return 'VIP';
+    case 'COUPLE':
+      return 'COUPLE';
+    case 'SWEETBOX':
+      return 'SWEETBOX';
+    case 'NORMAL':
+    default:
+      return 'REGULAR';
+  }
+}
+
+function normalizeSeatLayout(seats: Seat[]): Seat[][] {
+  const rowMap: { [row: string]: Seat[] } = {};
+  seats.forEach(seat => {
+    if (!rowMap[seat.row]) rowMap[seat.row] = [];
+    rowMap[seat.row].push(seat);
+  });
+  return ROW_LABELS.map(rowLabel => {
+    const rowSeats = rowMap[rowLabel] || [];
+    const seatArr: Seat[] = [];
+    for (let i = 1; i <= COL_COUNT; i++) {
+      const found = rowSeats.find(s => s.number === i);
+      if (found) {
+        seatArr.push(found);
+      } else {
+        seatArr.push({
+          id: `${rowLabel}${i}-aisle`,
+          row: rowLabel,
+          number: i,
+          status: SeatStatus.Unavailable,
+          type: 'AISLE',
+          price: 0,
+          userId: null,
+        });
+      }
+    }
+    return seatArr;
+  });
+}
 
 const SeatSelectionPage: React.FC = () => {
   const { showtimeId } = useParams<{ showtimeId: string }>();
@@ -100,32 +146,19 @@ const SeatSelectionPage: React.FC = () => {
   const [selectedCombos, setSelectedCombos] = useState<{ [id: string]: number }>({});
   const [timer, setTimer] = useState<number>(600); // 10 minutes in seconds
   const [timerActive, setTimerActive] = useState(false);
+  const [foodToppings, setFoodToppings] = useState<any[]>([]);
+  const [foodToppingLoading, setFoodToppingLoading] = useState(false);
+  const [foodToppingError, setFoodToppingError] = useState<string | null>(null);
+  // Arrays to store seat IDs by status
+  const [availableSeatIds, setAvailableSeatIds] = useState<string[]>([]);
+  const [bookedSeatIds, setBookedSeatIds] = useState<string[]>([]);
+  const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
+  const [mySelectedSeatIds, setMySelectedSeatIds] = useState<string[]>([]);
   
   // Get authentication state
-  const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   const socket = useContext(SocketContext);
-
-  // Thêm hàm để lưu ghế đã đặt vào localStorage
-  const saveBookedSeats = (seatsToSave: string[]) => {
-    try {
-      // Lấy dữ liệu đã lưu trước đó (nếu có)
-      const savedBookingsString = localStorage.getItem('bookedSeats');
-      let savedBookings: Record<string, string[]> = {};
-      
-      if (savedBookingsString) {
-        savedBookings = JSON.parse(savedBookingsString);
-      }
-      
-      // Lưu thông tin ghế đã đặt theo showtimeId
-      savedBookings[showtimeId as string] = seatsToSave;
-      localStorage.setItem('bookedSeats', JSON.stringify(savedBookings));
-      
-      console.log(`Đã lưu ${seatsToSave.length} ghế cho showtime ${showtimeId}`);
-    } catch (err) {
-      console.error('Lỗi khi lưu thông tin ghế đã đặt:', err);
-    }
-  };
   
   // Thêm hàm để lấy ghế đã đặt từ localStorage
   const getBookedSeats = (): string[] => {
@@ -160,143 +193,56 @@ const SeatSelectionPage: React.FC = () => {
         setLoading(false);
         return;
       }
-      
+      const roomId = location.state?.roomId;
+      if (!roomId) {
+        setError("Không có thông tin phòng chiếu");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
-        
-        // Sử dụng dữ liệu từ location.state thay vì gọi API bị lỗi
-        if (location.state) {
-          // Kiểm tra xem tất cả thuộc tính cần thiết có tồn tại không
-          if (!location.state.branchName || !location.state.movieName) {
-            console.warn("Missing required state properties. Using fallback values.");
-          }
-          
-          setShowtimeInfo({
-            scheduleId: parseInt(showtimeId),
-            roomId: location.state.roomId || 0,
-            roomName: location.state.roomName || "Phòng chiếu",
-            branchName: location.state.branchName || "Rạp chiếu",
-            movieName: location.state.movieName || "Phim",
-            scheduleTime: location.state.scheduleTime || "",
-            scheduleDate: location.state.selectedDate || selectedDate || ""
-          });
-          
-          console.log("Using showtime info from location state:", {
-            branchName: location.state.branchName,
-            movieName: location.state.movieName,
-            roomName: location.state.roomName,
-            scheduleTime: location.state.scheduleTime
-          });
-        } else {
-          console.warn("No location state available. Using default values.");
-          setShowtimeInfo({
-            scheduleId: parseInt(showtimeId),
-            roomId: 0,
-            roomName: "Phòng chiếu",
-            branchName: "Rạp chiếu",
-            movieName: "Phim",
-            scheduleTime: "",
-            scheduleDate: selectedDate || ""
-          });
-        }
-        
-        // Lấy danh sách ghế đã đặt từ localStorage
-        const previouslyBookedSeats = getBookedSeats();
-        console.log(`Đã tìm thấy ${previouslyBookedSeats.length} ghế đã đặt trước đó cho showtime ${showtimeId}`);
-        
-        // *** MOCK SEAT LAYOUT DATA WITH TYPES AND PRICES ***
-        // Hàm tạo số ngẫu nhiên giả định từ seed (showtimeId) để đảm bảo tính ổn định
-        const seededRandom = (min: number, max: number, seed: number, index: number) => {
-          const seedValue = seed * (index + 1);
-          // Tạo số ngẫu nhiên giả định từ seedValue
-          const x = Math.sin(seedValue) * 10000;
-          const random = x - Math.floor(x);
-          // Map to range
-          return min + random * (max - min);
-        };
-        
-        const showtimeIdNum = parseInt(showtimeId);
-        const mockSeatsFromAPI: Seat[] = [];
-        const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-        const seatsPerRow = 12;
-        let idCounter = 1;
-
-        // Danh sách ID ghế mới tạo để so sánh với ghế đã đặt trước đó
-        const newSeatIds: string[] = [];
-
-        rows.forEach((row, rowIndex) => {
-          for (let i = 1; i <= seatsPerRow; i++) {
-            const seatIndex = (rowIndex * seatsPerRow) + i;
-            let status = SeatStatus.Available;
-            let type: Seat['type'] = 'REGULAR';
-            let price = 70000; // Default price
-
-            // Tạo ID ghế
-            const seatId = `seat-${row}${i}-${idCounter++}`;
-            newSeatIds.push(seatId);
-
-            // Xác định trạng thái ghế một cách ổn định dựa trên showtimeId và vị trí ghế
-            const randomValue1 = seededRandom(0, 1, showtimeIdNum, seatIndex);
-            const randomValue2 = seededRandom(0, 1, showtimeIdNum, seatIndex + 100);
-            
-            // Đảm bảo một số ghế đã được đặt trước
-            if (randomValue1 < 0.2) status = SeatStatus.Booked;
-            // Đảm bảo một số ghế không khả dụng (ví dụ: lối đi, ghế hỏng)
-            if (randomValue2 < 0.05 && status === SeatStatus.Available) status = SeatStatus.Unavailable;
-
-            // Assign types and adjust prices based on type and row
-            if (row === 'G' || row === 'H') {
-              type = 'VIP';
-              price += 30000; // VIP price increase
-            } else if ((row === 'E' || row === 'F') && (i >= 5 && i <= 8)) {
-              type = 'COUPLE';
-              price += 50000; // Couple seat price
-            } else if (row === 'A' && (i === 1 || i === seatsPerRow)) {
-                type = 'SWEETBOX';
-                price += 40000;
+        setShowtimeInfo({
+          scheduleId: parseInt(showtimeId),
+          roomId: roomId,
+          roomName: location.state?.roomName || "Phòng chiếu",
+          branchName: location.state?.branchName || "Rạp chiếu",
+          movieName: location.state?.movieName || "Phim",
+          scheduleTime: location.state?.scheduleTime || "",
+          scheduleDate: location.state?.selectedDate || selectedDate || ""
+        });
+        // Call the real API
+        const response = await bookingService.getSeatLayout(parseInt(showtimeId), roomId);
+        const apiSeats = response?.result || response?.data || [];
+        // Map API data to Seat[]
+        const mappedSeats: Seat[] = apiSeats.map((seat: any) => ({
+          id: seat.id.toString(),
+          row: seat.rowName,
+          number: parseInt(seat.columnName, 10),
+          status: seat.status as SeatStatus,
+          type: mapApiTypeToSeatType(seat.typeSeat),
+          price: seat.price,
+          userId: seat.userId ?? null,
+        }));
+        // Collect seat IDs by status, and track which SELECTED seats belong to the current user
+        const available: string[] = [];
+        const booked: string[] = [];
+        const selected: string[] = [];
+        const mySelected: string[] = [];
+        mappedSeats.forEach(seat => {
+          if (seat.status === SeatStatus.Available) available.push(seat.id);
+          else if (seat.status === SeatStatus.Booked) booked.push(seat.id);
+          else if (seat.status === SeatStatus.Selected) {
+            selected.push(seat.id);
+            if (seat.userId && user && seat.userId.toString() === user.id.toString()) {
+              mySelected.push(seat.id);
             }
-
-            // Some seats might be unavailable regardless of booking status
-            if ((row === 'D' && i === 6) || (row === 'D' && i === 7)) { // e.g. lối đi
-                status = SeatStatus.Unavailable;
-                type = 'AISLE'; // Custom type for aisle
-            }
-            
-            // Nếu ghế này có trong danh sách đã đặt trước đó, cập nhật trạng thái
-            if (previouslyBookedSeats.includes(seatId)) {
-              status = SeatStatus.Booked;
-            }
-
-            mockSeatsFromAPI.push({
-              id: seatId,
-              row,
-              number: i,
-              status,
-              type,
-              price
-            });
           }
         });
-
-        // Cập nhật danh sách ghế đã đặt để loại bỏ những ID không còn tồn tại
-        const validBookedSeats = previouslyBookedSeats.filter(id => newSeatIds.includes(id));
-        if (validBookedSeats.length !== previouslyBookedSeats.length) {
-          saveBookedSeats(validBookedSeats);
-        }
-
-        // Organize seats by row
-        const rowMap = new Map<string, Seat[]>();
-        mockSeatsFromAPI.forEach((seat: Seat) => {
-          if (!rowMap.has(seat.row)) {
-            rowMap.set(seat.row, []);
-          }
-          rowMap.get(seat.row)?.push(seat);
-        });
-        
-        const layout: Seat[][] = Array.from(rowMap.values());
-        layout.sort((a, b) => a[0].row.localeCompare(b[0].row));
-        layout.forEach(row => row.sort((a, b) => a.number - b.number));
-        
+        setAvailableSeatIds(available);
+        setBookedSeatIds(booked);
+        setSelectedSeatIds(selected);
+        setMySelectedSeatIds(mySelected);
+        const layout: Seat[][] = normalizeSeatLayout(mappedSeats);
         setSeatLayout(layout);
         setLoading(false);
       } catch (err: any) {
@@ -305,7 +251,6 @@ const SeatSelectionPage: React.FC = () => {
         setLoading(false);
       }
     };
-
     fetchSeatLayout();
   }, [showtimeId, selectedDate]);
 
@@ -364,12 +309,93 @@ const SeatSelectionPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [timerActive, timer]);
 
+  // Fetch food toppings when combo modal opens
+  useEffect(() => {
+    if (comboModalOpen) {
+      setFoodToppingLoading(true);
+      setFoodToppingError(null);
+      // Call the real food API
+      bookingService.getFoodTopping()
+        .then((data) => {
+          const toppings = data?.result || [];
+          setFoodToppings(toppings);
+        })
+        .catch((err) => {
+          setFoodToppingError('Không thể tải danh sách topping.');
+        })
+        .finally(() => {
+          setFoodToppingLoading(false);
+        });
+    }
+  }, [comboModalOpen]);
+
+  // Listen to /topic/seats socket event and log data
+  useEffect(() => {
+    if (!socket || !socket.connected) return;
+
+    // Subscribe to the topic
+    const subscription = socket.subscribe('/topic/seats', (message) => {
+      try {
+        const data = JSON.parse(message.body);
+        // Update the seat in seatLayout in real time
+        setSeatLayout(prevLayout =>
+          prevLayout.map(row =>
+            row.map(seat =>
+              seat.id === data.seatId.toString()
+                ? {
+                    ...seat,
+                    status: data.status,
+                    userId: data.userId,
+                  }
+                : seat
+            )
+          )
+        );
+        // Update selectedSeatIds and mySelectedSeatIds arrays
+        setSelectedSeatIds(prev => {
+          if (data.status === 'SELECTED') {
+            if (!prev.includes(data.seatId.toString())) {
+              return [...prev, data.seatId.toString()];
+            }
+            return prev;
+          } else if (data.status === 'AVAILABLE') {
+            return prev.filter(id => id !== data.seatId.toString());
+          }
+          return prev;
+        });
+        setMySelectedSeatIds(prev => {
+          if (data.status === 'SELECTED' && user && data.userId && data.userId.toString() === user.id.toString()) {
+            if (!prev.includes(data.seatId.toString())) {
+              return [...prev, data.seatId.toString()];
+            }
+            return prev;
+          } else if (data.status === 'AVAILABLE') {
+            return prev.filter(id => id !== data.seatId.toString());
+          }
+          return prev;
+        });
+      } catch (err) {
+        console.error('Error parsing /topic/seats message:', err, message.body);
+      }
+    });
+
+    // Cleanup on unmount
+    return () => {
+      if (subscription && typeof subscription.unsubscribe === 'function') {
+        subscription.unsubscribe();
+      }
+    };
+  }, [socket && socket.connected, user]);
+
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
-    if (seat.status === SeatStatus.Booked || seat.status === SeatStatus.Unavailable) {
+    if (
+      seat.status === SeatStatus.Booked ||
+      (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) ||
+      seat.type === 'AISLE'
+    ) {
       return;
     }
-
     setSelectedSeats(prev => {
       const isSelected = prev.includes(seat.id);
       let updatedSeats;
@@ -378,23 +404,34 @@ const SeatSelectionPage: React.FC = () => {
       } else {
         updatedSeats = [...prev, seat.id];
       }
-
-      // Emit CHOOSE_SEAT event to server via socket.io
-      if (socket) {
-        socket.emit('CHOOSE_SEAT', {
-          seatId: seat.id,
-          showtimeId: showtimeId,
-          status: isSelected ? 'DESELECTED' : 'SELECTED',
+      if (socket && socket.connected && user) {
+        console.log('Sending seat selection message:', {
+          seatId: Number(seat.id.replace(/[^0-9]/g, '')),
+          userId: user.id,
+          status: isSelected ? 'AVAILABLE' : 'SELECTED',
+          timestamp: Date.now(),
+          roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+          scheduleId: showtimeId ? Number(showtimeId) : undefined,
+        });
+        socket.publish({
+          destination: '/app/send',
+          body: JSON.stringify({
+            seatId: Number(seat.id.replace(/[^0-9]/g, '')),
+            userId: user.id,
+            status: isSelected ? 'AVAILABLE' : 'SELECTED',
+            timestamp: Date.now(),
+            roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+            scheduleId: showtimeId ? Number(showtimeId) : undefined,
+          }),
         });
       }
-
       return updatedSeats;
     });
   };
 
-  // Calculate total price
-  const calculateTotalPrice = () => {
-    return selectedSeats.reduce((total, seatId) => {
+  // Calculate total price for my selected seats only
+  const calculateMySelectedSeatsPrice = () => {
+    return mySelectedSeatIds.reduce((total, seatId) => {
       for (const row of seatLayout) {
         const seat = row.find(s => s.id === seatId);
         if (seat) {
@@ -405,32 +442,34 @@ const SeatSelectionPage: React.FC = () => {
     }, 0);
   };
 
-  // Get seat color based on status and type
+  // Get seat color based on status and typeSeat
   const getSeatColors = (seat: Seat) => {
-    const isSelected = selectedSeats.includes(seat.id);
-    
-    if (isSelected) return theme.palette.success.main; // Green for selected seats
-
-    switch (seat.status) {
-      case SeatStatus.Booked:
-        return theme.palette.grey[700]; // Dark grey for booked seats
-      case SeatStatus.Unavailable:
-        return theme.palette.grey[400]; // Light grey for unavailable seats
-      case SeatStatus.Available:
-        switch (seat.type) {
-          case 'VIP':
-            return theme.palette.secondary.main; // Purple for VIP
-          case 'COUPLE':
-            return theme.palette.error.light; // Pink/light red for Couple
-          case 'SWEETBOX':
-            return '#ff9800'; // Orange for Sweetbox
-          case 'REGULAR':
-          default:
-            return theme.palette.primary.main; // Blue for regular seats
-        }
-      default:
-        return theme.palette.grey[500]; // Fallback
+    // If the seat is SELECTED and belongs to the current user, make it green
+    if (
+      seat.status === SeatStatus.Selected &&
+      seat.userId &&
+      user &&
+      seat.userId.toString() === user.id.toString()
+    ) {
+      return '#43a047'; // Green
     }
+    if (seat.status === SeatStatus.Booked) return '#bdbdbd'; // Gray
+    if (seat.status === SeatStatus.Selected) return '#ffa000'; // Orange
+    if (seat.status === SeatStatus.Available) {
+      switch (seat.type) {
+        case 'VIP':
+          return '#8e24aa'; // Purple
+        case 'COUPLE':
+          return '#e57373'; // Red
+        case 'SWEETBOX':
+          return '#ff9800'; // Orange
+        case 'REGULAR':
+        default:
+          return '#1976d2'; // Blue
+      }
+    }
+    if (seat.type === 'AISLE') return 'transparent';
+    return '#e0e0e0'; // Light gray for unavailable
   };
 
   const handleComboChange = (id: string, delta: number) => {
@@ -442,49 +481,89 @@ const SeatSelectionPage: React.FC = () => {
 
   // Calculate comboTotal for ComboModal rendering
   const comboTotal = Object.entries(selectedCombos).reduce(
-    (sum, [id, qty]) => sum + (comboList.find(c => c.id === id)?.price || 0) * qty,
+    (sum, [id, qty]) => {
+      const combo = foodToppings.find(c => String(c.id) === String(id));
+      return sum + ((combo?.price || 0) * qty);
+    },
     0
   );
 
-  const handleProceedToPaymentWithCombo = () => {
-    if (selectedSeats.length === 0) {
+  const handleProceedToPaymentWithCombo = async () => {
+    if (mySelectedSeatIds.length === 0) {
       toast.error('Vui lòng chọn ít nhất một ghế');
       return;
     }
 
-    // Calculate combo total here!
-    const ticketTotal = calculateTotalPrice();
-    const total = ticketTotal + comboTotal;
+    setLoading(true);
+    try {
+      // Calculate totals using mySelectedSeatIds
+      const ticketTotal = calculateMySelectedSeatsPrice();
+      const total = ticketTotal + comboTotal;
 
-    // Get seat labels
-    const seatLabels = selectedSeats.map(seatId => {
-      for (const row of seatLayout) {
-        const seat = row.find(s => s.id === seatId);
-        if (seat) {
-          return `${seat.row}${seat.number}`;
-        }
-      }
-      return "";
-    }).filter(label => label !== "");
-
-    // Do NOT save booked seats here!
-    // saveBookedSeats(selectedSeats);
-
-    // Proceed to confirmation page, pass combo info
-    if (movieId) {
-      navigate(`/booking-confirmation/${showtimeId}`, {
-        state: {
-          selectedSeats: seatLabels,
-          totalPrice: total,
-          showtimeInfo,
-          movieId,
-          selectedCombos,
-          comboTotal,
-          ticketTotal,
-        }
+      // 1. Call payment API
+      const paymentRes = await axiosInstance.post('/api/v1/payment/generate-qr', {
+        paymentMethod: 'QR_SEPAY',
+        amount: total,
       });
+      console.log(paymentRes)
+      const paymentId = paymentRes?.data?.paymentId || paymentRes?.data?.result?.paymentId;
+      if (!paymentId) throw new Error('Không lấy được paymentId từ API thanh toán');
+
+      // 2. Prepare foodItems
+      const foodItems = Object.entries(selectedCombos)
+        .filter(([id, qty]) => qty > 0)
+        .map(([id, qty]) => ({
+          foodId: isNaN(Number(id)) ? id : Number(id),
+          quantity: qty,
+        }));
+
+      // 3. Call booking API
+      const bookingRes = await axiosInstance.post('/bookings/create', {
+        scheduleId: showtimeInfo?.scheduleId,
+        roomId: showtimeInfo?.roomId,
+        seatIds: mySelectedSeatIds.map(id => isNaN(Number(id)) ? id : Number(id)),
+        foodItems,
+        paymentId,
+      });
+
+      // 4. Navigate to confirmation page
+      const seatLabels = mySelectedSeatIds.map(seatId => {
+        for (const row of seatLayout) {
+          const seat = row.find(s => s.id === seatId);
+          if (seat) {
+            return `${seat.row}${seat.number}`;
+          }
+        }
+        return "";
+      }).filter(label => label !== "");
+
+      if (movieId) {
+        navigate(`/booking-confirmation/${showtimeId}?html=${encodeURIComponent(paymentRes?.data?.result?.htmlCode)}`, {
+          state: {
+            selectedSeats: seatLabels,
+            totalPrice: total,
+            showtimeInfo,
+            movieId,
+            selectedCombos,
+            comboTotal,
+            ticketTotal,
+            paymentId,
+            bookingResult: bookingRes?.data,
+          }
+        });
+      }
+    } catch (err) {
+      console.error('Lỗi khi thanh toán hoặc đặt vé:', err);
+      const errorMsg = (err && typeof err === 'object' && 'message' in err) ? (err as any).message : String(err);
+      toast.error(errorMsg || 'Lỗi khi thanh toán hoặc đặt vé');
+    } finally {
+      setLoading(false);
     }
   };
+
+  // For popover
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [popoverContent, setPopoverContent] = useState<string>('');
 
   const ComboModal = (
     <Dialog
@@ -513,7 +592,16 @@ const SeatSelectionPage: React.FC = () => {
         Combo - Bắp nước
       </DialogTitle>
       <DialogContent sx={{ px: 3, pt: 1, pb: 2 }}>
-        {comboList.map(combo => (
+        {/* Food Topping Section */}
+        {foodToppingLoading ? (
+          <Box display="flex" justifyContent="center" alignItems="center" my={2}>
+            <CircularProgress />
+          </Box>
+        ) : foodToppingError ? (
+          <Alert severity="error">{foodToppingError}</Alert>
+        ) : foodToppings.length > 0 ? (
+          <>
+          {foodToppings.map(combo => (
           <Box
             key={combo.id}
             display="flex"
@@ -546,7 +634,7 @@ const SeatSelectionPage: React.FC = () => {
               }}
             >
               <img
-                src={combo.image}
+                src={combo.imageUrl}
                 alt={combo.name}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
@@ -607,6 +695,9 @@ const SeatSelectionPage: React.FC = () => {
             </Box>
           </Box>
         ))}
+          </>
+        ) : null}
+        
       </DialogContent>
       <DialogActions
         sx={{
@@ -647,6 +738,7 @@ const SeatSelectionPage: React.FC = () => {
       </DialogActions>
     </Dialog>
   );
+
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -718,60 +810,93 @@ const SeatSelectionPage: React.FC = () => {
                 {/* Seat Layout */}
                 <Box sx={{ display: 'flex', justifyContent: 'center', mb: 4, overflowX: 'auto' }}>
                   <Box sx={{ display: 'inline-block' }}>
-                    {seatLayout.map((row, rowIndex) => (
-                      <Box key={rowIndex} sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
-                        <Typography sx={{ mr: 2, width: '20px', textAlign: 'center', alignSelf: 'center', fontWeight: 'bold' }}>
-                          {row[0]?.row}
-                        </Typography>
-                        {row.map((seat) => {
-                          const isSelected = selectedSeats.includes(seat.id);
-                          const seatColor = getSeatColors(seat);
-                          const isDisabled = seat.status === SeatStatus.Booked || seat.status === SeatStatus.Unavailable;
-
-                          return (
-                            <Tooltip 
-                              title={
-                                isDisabled 
-                                  ? `Ghế ${seat.row}${seat.number} không khả dụng`
-                                  : `${seat.row}${seat.number} - ${seat.price.toLocaleString('vi-VN')}đ`
-                              } 
-                              key={seat.id}
-                              arrow
-                              placement="top"
+                    {/* Seat number header row */}
+                    {seatLayout.length > 0 && (
+                      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+                        <Box sx={{ width: '20px', mr: 2 }} /> {/* Empty for row label space */}
+                        {(() => {
+                          // Find the max number of seats in any row
+                          const maxSeats = Math.max(...seatLayout.map(row => row.length));
+                          return Array.from({ length: maxSeats }).map((_, i) => (
+                            <Box
+                              key={i}
+                              sx={{
+                                width: { xs: 28, sm: 32, md: 36 },
+                                height: 24,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 'bold',
+                                color: theme.palette.text.secondary,
+                                fontSize: '0.9rem',
+                                m: 0.5,
+                                background: theme.palette.grey[200],
+                                borderRadius: '4px',
+                              }}
                             >
-                              <Box
-                                onClick={() => !isDisabled && handleSeatSelection(seat)}
-                                sx={{
-                                  width: { xs: 28, sm: 32, md: 36 },
-                                  height: { xs: 28, sm: 32, md: 36 },
-                                  m: 0.5,
-                                  backgroundColor: seatColor,
-                                  color: theme.palette.getContrastText(seatColor),
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '4px',
-                                  cursor: isDisabled ? 'not-allowed' : 'pointer',
-                                  opacity: isDisabled ? 0.6 : 1,
-                                  fontSize: { xs: '0.7rem', sm: '0.75rem' },
-                                  fontWeight: 'bold',
-                                  transition: 'transform 0.1s ease-in-out, background-color 0.2s',
-                                  '&:hover': {
-                                    transform: !isDisabled ? 'scale(1.1)' : 'none',
-                                    boxShadow: !isDisabled ? theme.shadows[3] : 'none',
-                                  },
-                                  ...(seat.type === 'AISLE' && {
-                                    backgroundColor: 'transparent',
-                                    border: `1px dashed ${theme.palette.grey[400]}`,
-                                    cursor: 'default',
-                                  })
-                                }}
-                              >
-                                {seat.type !== 'AISLE' ? seat.number : ''}
+                              {i + 1}
+                            </Box>
+                          ));
+                        })()}
+                      </Box>
+                    )}
+                    {/* Seat rows */}
+                    {seatLayout.map((row, rowIndex) => (
+                      <Box key={rowIndex} sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                        <Typography
+                          sx={{
+                            width: 24,
+                            mr: 1,
+                            fontWeight: 'bold',
+                            color: 'black',
+                            background: 'transparent',
+                            textAlign: 'center',
+                          }}
+                        >
+                          {ROW_LABELS[rowIndex]}
+                        </Typography>
+                        {row.map((seat, colIdx) => (
+                          <Tooltip
+                            key={seat.id}
+                            title={seat.type !== 'AISLE' ? (
+                              <Box sx={{ whiteSpace: 'nowrap' }}>
+                                <Typography fontWeight="bold">{`${seat.row}${seat.number}`}</Typography>
+                                <Typography variant="caption">{`${seat.price?.toLocaleString('vi-VN')}đ`}</Typography>
                               </Box>
-                            </Tooltip>
-                          );
-                        })}
+                            ) : ''}
+                            placement="top"
+                            arrow
+                          >
+                            <Box
+                              onClick={
+                                seat.status === SeatStatus.Booked ||
+                                (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) ||
+                                seat.type === 'AISLE'
+                                  ? undefined
+                                  : () => handleSeatSelection(seat)
+                              }
+                              sx={{
+                                width: 36,
+                                height: 36,
+                                m: 0.5,
+                                mx: 0.5,
+                                backgroundColor: getSeatColors(seat),
+                                color: seat.type === 'AISLE' ? 'inherit' : theme.palette.getContrastText(getSeatColors(seat)),
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderRadius: '6px',
+                                cursor: seat.status === SeatStatus.Booked || (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) || seat.type === 'AISLE' ? 'not-allowed' : 'pointer',
+                                opacity: seat.status === SeatStatus.Booked || seat.status === SeatStatus.Selected ? 0.6 : 1,
+                                border: seat.type === 'AISLE' ? `1px dashed ${theme.palette.grey[400]}` : 'none',
+                                fontWeight: 'bold',
+                                fontSize: '1rem',
+                              }}
+                            >
+                              {seat.type !== 'AISLE' ? seat.number : ''}
+                            </Box>
+                          </Tooltip>
+                        ))}
                       </Box>
                     ))}
                   </Box>
@@ -809,10 +934,10 @@ const SeatSelectionPage: React.FC = () => {
                     <Grid item xs={12} md={8}>
                       <Box>
                         <Typography variant="subtitle1" fontWeight="bold">
-                          Ghế đã chọn ({selectedSeats.length}):
+                          Ghế đã chọn ({mySelectedSeatIds.length}):
                         </Typography>
                         <Typography>
-                          {selectedSeats.map(seatId => {
+                          {mySelectedSeatIds.map(seatId => {
                             for (const row of seatLayout) {
                               const seat = row.find(s => s.id === seatId);
                               if (seat) {
@@ -830,7 +955,7 @@ const SeatSelectionPage: React.FC = () => {
                           Tổng tiền:
                         </Typography>
                         <Typography variant="h6" color="primary.main" fontWeight="bold">
-                          {calculateTotalPrice().toLocaleString('vi-VN')}đ
+                          {calculateMySelectedSeatsPrice().toLocaleString('vi-VN')}đ
                         </Typography>
                       </Box>
                     </Grid>
@@ -839,8 +964,11 @@ const SeatSelectionPage: React.FC = () => {
                         variant="contained" 
                         color="primary" 
                         size="large"
-                        disabled={selectedSeats.length === 0}
-                        onClick={() => setComboModalOpen(true)}
+                        disabled={mySelectedSeatIds.length === 0}
+                        onClick={() => {
+                          console.log('Proceeding to payment with combo', mySelectedSeatIds);
+                          setComboModalOpen(true)
+                        }}
                         sx={{ 
                           px: 4, 
                           py: 1.5,

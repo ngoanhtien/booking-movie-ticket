@@ -269,7 +269,7 @@ export const fetchMovieDetails = async (id: string): Promise<Movie | null> => {
     
     // Handle different response types
     let responseData = response.data;
-    
+    console.log("Response data: detail", response.data);
     // Extract movie data from the response
     if (responseData && typeof responseData === 'object') {
       // Case 1: Standard format with result property
