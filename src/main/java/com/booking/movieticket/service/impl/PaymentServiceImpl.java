@@ -63,7 +63,7 @@ public class PaymentServiceImpl implements PaymentService {
         String callbackUrl = sePayConfig.getCallbackUrl();
 
         // Giả định và tạo URL QR code cho SePay (trong thực tế cần tích hợp với API của SePay)
-        String qrContent = String.format("https://qr.sepay.vn/img?acc=32271002004&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
+        String qrContent = String.format("https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
                 //  "VPDGY4XfU1HdNkmup9MRma8", // Mã merchant key giả định
                 paymentRequest.getAmount(),
                 paymentId);
