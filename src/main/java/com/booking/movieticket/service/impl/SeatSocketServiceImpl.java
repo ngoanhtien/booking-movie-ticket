@@ -53,7 +53,7 @@ public class SeatSocketServiceImpl implements SeatSocketService {
 
             // Handle a new temporary seat selection
             if (status == StatusSeat.SELECTED) {
-                handleSelection(seatKey, userId);
+                handleSelection(seatKey, userId,roomId, scheduleId, seatId , status);
             }
             // Handle a release request or invalid release attempt
             else if (status == StatusSeat.AVAILABLE) {
@@ -75,10 +75,14 @@ public class SeatSocketServiceImpl implements SeatSocketService {
     }
 
     // Store the user's selection with a timestamp for temporary locking
-    private void handleSelection(String seatKey, String userId) {
+    private void handleSelection(String seatKey, String userId,
+                                 Long roomId, Long scheduleId, Long seatId, StatusSeat status) {
         Map<String, Object> info = new HashMap<>();
         info.put("userId", userId);
         info.put("timestamp", Instant.now().toEpochMilli());
+        info.put("status", status);
+        info.put("roomId", roomId);
+        info.put("scheduleId", scheduleId);
         temporaryReservations.put(seatKey, info);
         log.debug("Temporary reservation created for seat {}", seatKey);
     }
