@@ -406,7 +406,7 @@ public class ShowtimeController {
                 seatId = seat.getId();
                 String seatKey = String.format("%d-%d-%d", roomId, scheduleId, seatId);
                 Map<String, Object> cached = cacheSeatService.get(seatKey);
-                if (cached != null) {
+                if (cached != null&& !cached.get("status").toString().equals(StatusSeat.BOOKED.toString()) ) {
                     // Ghế này đang được giữ tạm thời\
                     seat.setStatus(StatusSeat.SELECTED);
                     seat.setUserId(Long.parseLong(cached.get("userId").toString()));
