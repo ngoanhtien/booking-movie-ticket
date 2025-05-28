@@ -356,7 +356,7 @@ export const bookingService = {
         params: {
           scheduleId,
           roomId,
-          _t: timestamp // Thêm timestamp để tránh cache
+          // _t: timestamp // Thêm timestamp để tránh cache
         }
       });
       
@@ -559,6 +559,16 @@ export const bookingService = {
     } catch (error: any) {
       console.error('Error testing booking flow:', error.message);
       throw new Error(`Booking test failed: ${error.message}`);
+    }
+  },
+
+  getFoodTopping: async () => {
+    try {
+      const response = await axiosInstance.get('/foods');
+      return response.data;
+    } catch (error: any) {
+      console.error('Error fetching food items:', error.message);
+      throw new Error(`Could not fetch food items: ${error.message}`);
     }
   }
 };

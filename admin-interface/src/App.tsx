@@ -1,4 +1,4 @@
-import React, { createContext, useEffect, useRef } from 'react';
+import React, { createContext, useEffect, useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { ThemeProvider } from '@mui/material/styles';
@@ -10,7 +10,8 @@ import { store } from './store';
 import AuthCheck from './components/AuthCheck';
 import './i18n';
 import './utils/axios'; // Chỉ cần import để đảm bảo cấu hình được áp dụng
-import { io, Socket } from 'socket.io-client';
+import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,31 +24,28 @@ const queryClient = new QueryClient({
 });
 
 // Create a context for the socket.io socket
-export const SocketContext = createContext<Socket | null>(null);
+export const SocketContext = createContext<Client | null>(null);
 
 const App: React.FC = () => {
-  const socketRef = useRef<Socket | null>(null);
+  const [stompClient, setStompClient] = useState<Client | null>(null);
 
   useEffect(() => {
-    // Connect to the socket.io server (update endpoint as needed)
-    const socket = io('http://localhost:8080/api/v1/websocket',{
-      transports: ['websocket']
-    });
-    socketRef.current = socket;
-
-    // Log connection events
-    socket.on('connect', () => {
-      console.log('Socket connected');
-    });
-    socket.on('connect_error', (err) => {
-      console.log('Socket connection error:', err);
-    });
-
-    // Optionally, add event listeners here (connect, disconnect, message)
-    return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
+    const socket = new SockJS('http://localhost:8080/api/v1/websocket');
+    const client = new Client({
+      webSocketFactory: () => socket,
+      reconnectDelay: 5000,
+      onConnect: () => {
+        console.log('STOMP connected');
+      },
+      onStompError: frame => {
+        console.error('STOMP error:', frame.headers['message']);
       }
+    });
+    setStompClient(client);
+    client.activate();
+
+    return () => {
+      client.deactivate();
     };
   }, []);
 
@@ -56,7 +54,7 @@ const App: React.FC = () => {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <QueryClientProvider client={queryClient}>
-          <SocketContext.Provider value={socketRef.current}>
+          <SocketContext.Provider value={stompClient}>
             <BrowserRouter>
               <AuthCheck />
               <AppRoutes />
