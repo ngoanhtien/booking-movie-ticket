@@ -129,10 +129,6 @@ const SeatSelectionPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
-  const { t } = useTranslation();
-  // Extract parameters from location state
-  const branchId = location.state?.branchId;
-  const roomType = location.state?.roomType;
   const selectedDate = location.state?.selectedDate;
   const movieId = location.state?.movieId;
   
@@ -161,20 +157,6 @@ const SeatSelectionPage: React.FC = () => {
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   const socket = useContext(SocketContext);
-  
-  // Thêm hàm để lấy ghế đã đặt từ localStorage
-  const getBookedSeats = (): string[] => {
-    try {
-      const savedBookingsString = localStorage.getItem('bookedSeats');
-      if (!savedBookingsString) return [];
-      
-      const savedBookings: Record<string, string[]> = JSON.parse(savedBookingsString);
-      return savedBookings[showtimeId as string] || [];
-    } catch (err) {
-      console.error('Lỗi khi lấy thông tin ghế đã đặt:', err);
-      return [];
-    }
-  };
 
   // Handle back button click
   const handleBack = () => {
@@ -256,7 +238,7 @@ const SeatSelectionPage: React.FC = () => {
     fetchSeatLayout();
   }, [showtimeId, selectedDate]);
 
-  // On mount, restore selectedCombos from location.state if present, otherwise from localStorage
+  // On mount, restore selectedCombos từ location.state nếu có, nếu không thì từ localStorage
   useEffect(() => {
     let restoredCombos = {};
     if (location.state && location.state.selectedCombos) {
@@ -266,34 +248,35 @@ const SeatSelectionPage: React.FC = () => {
     }
     setSelectedCombos(restoredCombos);
 
-    const savedSeats = JSON.parse(localStorage.getItem('selectedSeats') || '[]');
+    // KHÔNG CẦN selectedSeats nữa, chỉ cần khôi phục mySelectedSeatIds nếu muốn giữ trạng thái chọn ghế của user
+    const savedMySeats = JSON.parse(localStorage.getItem('mySelectedSeatIds') || '[]');
     const savedTimer = parseInt(localStorage.getItem('seatTimer') || '600', 10);
     const savedActive = localStorage.getItem('seatTimerActive') === '1';
-    if (savedSeats.length > 0) {
-      setSelectedSeats(savedSeats);
+    if (savedMySeats.length > 0) {
+      setMySelectedSeatIds(savedMySeats);
       setTimer(savedTimer);
       setTimerActive(savedActive);
     }
   }, []);
 
-  // Save selectedSeats, timer, and selectedCombos to localStorage on change
+  // Save mySelectedSeatIds, timer, and selectedCombos to localStorage on change
   useEffect(() => {
-    localStorage.setItem('selectedSeats', JSON.stringify(selectedSeats));
+    localStorage.setItem('mySelectedSeatIds', JSON.stringify(mySelectedSeatIds));
     localStorage.setItem('seatTimer', timer.toString());
     localStorage.setItem('seatTimerActive', timerActive ? '1' : '0');
     localStorage.setItem('selectedCombos', JSON.stringify(selectedCombos));
-  }, [selectedSeats, timer, timerActive, selectedCombos]);
+  }, [mySelectedSeatIds, timer, timerActive, selectedCombos]);
 
   // Start timer when first seat is selected, reset if all seats are cleared
   useEffect(() => {
-    if (selectedSeats.length > 0 && !timerActive) {
+    if (mySelectedSeatIds.length > 0 && !timerActive) {
       setTimerActive(true);
     }
-    if (selectedSeats.length === 0 && timerActive) {
+    if (mySelectedSeatIds.length === 0 && timerActive) {
       setTimerActive(false);
       setTimer(600);
     }
-  }, [selectedSeats]);
+  }, [mySelectedSeatIds]);
 
   // Countdown effect
   useEffect(() => {
@@ -392,7 +375,6 @@ const SeatSelectionPage: React.FC = () => {
 
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
-    console.log('seat', seat);
     // Nếu ghế đã BOOKED hoặc là AISLE hoặc SELECTED của người khác thì không cho chọn/bỏ chọn
     if (
       seat.status === SeatStatus.Booked ||
@@ -401,21 +383,24 @@ const SeatSelectionPage: React.FC = () => {
     ) {
       return;
     }
-    console.log(selectedSeats);
-    
-    setSelectedSeats(prev => {
+    // Sử dụng mySelectedSeatIds thay cho selectedSeats
+    setMySelectedSeatIds(prev => {
       const isSelected = prev.includes(seat.id);
       let updatedSeats;
       if (isSelected) {
         updatedSeats = prev.filter(id => id !== seat.id);
-        setMySelectedSeatIds(myPrev => (myPrev ? myPrev.filter(id => id !== seat.id) : []));
       } else {
         updatedSeats = [...prev, seat.id];
-        if (user && (!seat.userId || String(seat.userId) === String(user.id))) {
-          setMySelectedSeatIds(myPrev => (myPrev ? [...myPrev, seat.id] : [seat.id]));
-        }
       }
       if (socket && socket.connected && user) {
+      console.log('socket', {
+        seatId: Number(seat.id.replace(/[^0-9]/g, '')),
+        userId: user.id,
+        status: isSelected ? 'AVAILABLE' : 'SELECTED',
+        timestamp: Date.now(),
+        roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+        scheduleId: showtimeId ? Number(showtimeId) : undefined,
+      });
         socket.publish({
           destination: '/app/send',
           body: JSON.stringify({
@@ -447,13 +432,8 @@ const SeatSelectionPage: React.FC = () => {
 
   // Get seat color based on status and typeSeat
   const getSeatColors = (seat: Seat) => {
-    // Nếu ghế SELECTED và là của mình: xanh đậm green
-    if (
-      seat.status === SeatStatus.Selected &&
-      seat.userId &&
-      user &&
-      seat.userId.toString() === user.id.toString()
-    ) {
+    // Nếu ghế nằm trong mySelectedSeatIds => xanh đậm green
+    if (mySelectedSeatIds.includes(seat.id)) {
       return '#388e3c'; // Xanh đậm green
     }
     // Nếu ghế SELECTED của người khác: xanh nhạt green
@@ -463,7 +443,7 @@ const SeatSelectionPage: React.FC = () => {
     ) {
       return '#a5d6a7'; // Xanh nhạt green
     }
-    if (seat.status === SeatStatus.Booked) return '#bdbdbd'; // Gray
+    if ((seat.status as string) === SeatStatus.Booked || seat.status === SeatStatus.Booked) return '#d32f2f'; // Đỏ đậm
     if (seat.status === SeatStatus.Available) {
       switch (seat.type) {
         case 'VIP':
