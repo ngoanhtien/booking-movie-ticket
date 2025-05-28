@@ -195,12 +195,6 @@ axiosInstance.interceptors.request.use(
     
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
-      console.log(`[${currentRequestId}] Token added to axios request: ${config.url} ${config.method?.toUpperCase()}`, {
-        url: config.url,
-        method: config.method,
-        isAdmin: config.url?.includes('/admin'),
-        token: token.substring(0, 15) + '...' // Chỉ log một phần của token để bảo mật
-      });
     } else {
       console.warn(`[${currentRequestId}] No token available for request: ${config.url}`);
     }
@@ -221,23 +215,12 @@ axiosInstance.interceptors.response.use(
   response => {
     const method = response.config.method?.toUpperCase() || '?';
     const url = response.config.url;
-    console.log(`[${requestCounter++}] Response success: ${response.status} ${method} ${url}`, {
-      url,
-      status: response.status,
-      isAdmin: url?.includes('/admin'),
-      responseType: response.headers?.['content-type'],
-      dataType: typeof response.data
-    });
     return response;
   },
   async error => {
     const originalRequest = error.config;
     const method = originalRequest.method?.toUpperCase() || '?';
     const url = originalRequest.url;
-    
-    console.log(`[${requestCounter++}] Error response: ${error.response?.status || 'No response'} ${method} ${url}`);
-    console.error(error.response?.data || error.message);
-    
     // Đối với lỗi 500 Internal Server Error từ các API booking và payment
     if (error.response?.status === 500 && !originalRequest._retry) {
       // Đánh dấu request đã được thử lại một lần

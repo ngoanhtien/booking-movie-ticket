@@ -154,6 +154,8 @@ const SeatSelectionPage: React.FC = () => {
   const [bookedSeatIds, setBookedSeatIds] = useState<string[]>([]);
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
   const [mySelectedSeatIds, setMySelectedSeatIds] = useState<string[]>([]);
+
+  console.log('mySelectedSeatIds', mySelectedSeatIds);
   
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
@@ -337,6 +339,7 @@ const SeatSelectionPage: React.FC = () => {
     const subscription = socket.subscribe('/topic/seats', (message) => {
       try {
         const data = JSON.parse(message.body);
+        console.log('data on /topic/seats', data);
         // Update the seat in seatLayout in real time
         setSeatLayout(prevLayout =>
           prevLayout.map(row =>
@@ -389,30 +392,30 @@ const SeatSelectionPage: React.FC = () => {
 
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
+    console.log('seat', seat);
+    // Nếu ghế đã BOOKED hoặc là AISLE hoặc SELECTED của người khác thì không cho chọn/bỏ chọn
     if (
       seat.status === SeatStatus.Booked ||
-      (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) ||
-      seat.type === 'AISLE'
+      seat.type === 'AISLE' ||
+      (seat.status === SeatStatus.Selected && seat.userId && user && String(seat.userId) !== String(user.id))
     ) {
       return;
     }
+    console.log(selectedSeats);
+    
     setSelectedSeats(prev => {
       const isSelected = prev.includes(seat.id);
       let updatedSeats;
       if (isSelected) {
         updatedSeats = prev.filter(id => id !== seat.id);
+        setMySelectedSeatIds(myPrev => (myPrev ? myPrev.filter(id => id !== seat.id) : []));
       } else {
         updatedSeats = [...prev, seat.id];
+        if (user && (!seat.userId || String(seat.userId) === String(user.id))) {
+          setMySelectedSeatIds(myPrev => (myPrev ? [...myPrev, seat.id] : [seat.id]));
+        }
       }
       if (socket && socket.connected && user) {
-        console.log('Sending seat selection message:', {
-          seatId: Number(seat.id.replace(/[^0-9]/g, '')),
-          userId: user.id,
-          status: isSelected ? 'AVAILABLE' : 'SELECTED',
-          timestamp: Date.now(),
-          roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
-          scheduleId: showtimeId ? Number(showtimeId) : undefined,
-        });
         socket.publish({
           destination: '/app/send',
           body: JSON.stringify({
@@ -444,17 +447,23 @@ const SeatSelectionPage: React.FC = () => {
 
   // Get seat color based on status and typeSeat
   const getSeatColors = (seat: Seat) => {
-    // If the seat is SELECTED and belongs to the current user, make it green
+    // Nếu ghế SELECTED và là của mình: xanh đậm green
     if (
       seat.status === SeatStatus.Selected &&
       seat.userId &&
       user &&
       seat.userId.toString() === user.id.toString()
     ) {
-      return '#43a047'; // Green
+      return '#388e3c'; // Xanh đậm green
+    }
+    // Nếu ghế SELECTED của người khác: xanh nhạt green
+    if (
+      seat.status === SeatStatus.Selected &&
+      (!seat.userId || !user || seat.userId.toString() !== user.id.toString())
+    ) {
+      return '#a5d6a7'; // Xanh nhạt green
     }
     if (seat.status === SeatStatus.Booked) return '#bdbdbd'; // Gray
-    if (seat.status === SeatStatus.Selected) return '#ffa000'; // Orange
     if (seat.status === SeatStatus.Available) {
       switch (seat.type) {
         case 'VIP':
@@ -855,48 +864,76 @@ const SeatSelectionPage: React.FC = () => {
                         >
                           {ROW_LABELS[rowIndex]}
                         </Typography>
-                        {row.map((seat, colIdx) => (
-                          <Tooltip
-                            key={seat.id}
-                            title={seat.type !== 'AISLE' ? (
+                        {row.map((seat, colIdx) => {
+                          // Determine seat state
+                          const isBooked = bookedSeatIds.includes(seat.id);
+                          const isSelectedByOther =
+                            selectedSeatIds.includes(seat.id) &&
+                            (!seat.userId || seat.userId.toString() !== user?.id?.toString());
+                          const isAvailable = availableSeatIds.includes(seat.id);
+                          const isAisle = seat.type === 'AISLE';
+
+                          const isSelectedByMe =
+                            seat.status === SeatStatus.Selected &&
+                            seat.userId &&
+                            user &&
+                            String(seat.userId) === String(user.id);
+
+                          // Tooltip content
+                          let tooltipText: React.ReactNode = undefined;
+                          if (isBooked) {
+                            tooltipText = 'Ghế này đã được book';
+                          } else if (isSelectedByOther) {
+                            tooltipText = 'Ghế đã có người chọn';
+                          } else if (!isAisle) {
+                            tooltipText = (
                               <Box sx={{ whiteSpace: 'nowrap' }}>
                                 <Typography fontWeight="bold">{`${seat.row}${seat.number}`}</Typography>
                                 <Typography variant="caption">{`${seat.price?.toLocaleString('vi-VN')}đ`}</Typography>
                               </Box>
-                            ) : ''}
-                            placement="top"
-                            arrow
-                          >
-                            <Box
-                              onClick={
-                                seat.status === SeatStatus.Booked ||
-                                (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) ||
-                                seat.type === 'AISLE'
-                                  ? undefined
-                                  : () => handleSeatSelection(seat)
-                              }
-                              sx={{
-                                width: 36,
-                                height: 36,
-                                m: 0.5,
-                                mx: 0.5,
-                                backgroundColor: getSeatColors(seat),
-                                color: seat.type === 'AISLE' ? 'inherit' : theme.palette.getContrastText(getSeatColors(seat)),
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '6px',
-                                cursor: seat.status === SeatStatus.Booked || (seat.status === SeatStatus.Selected && (!seat.userId || seat.userId.toString() !== user?.id?.toString())) || seat.type === 'AISLE' ? 'not-allowed' : 'pointer',
-                                opacity: seat.status === SeatStatus.Booked || seat.status === SeatStatus.Selected ? 0.6 : 1,
-                                border: seat.type === 'AISLE' ? `1px dashed ${theme.palette.grey[400]}` : 'none',
-                                fontWeight: 'bold',
-                                fontSize: '1rem',
-                              }}
+                            );
+                          } else {
+                            tooltipText = undefined;
+                          }
+
+                          // Clickable condition
+                          const canSelect =
+                            (!isBooked && !isSelectedByOther && !isAisle && isAvailable) ||
+                            isSelectedByMe;
+
+                          return (
+                            <Tooltip
+                              key={seat.id}
+                              title={tooltipText}
+                              placement="top"
+                              arrow
+                              disableHoverListener={tooltipText === undefined}
                             >
-                              {seat.type !== 'AISLE' ? seat.number : ''}
-                            </Box>
-                          </Tooltip>
-                        ))}
+                              <Box
+                                onClick={canSelect ? () => handleSeatSelection(seat) : undefined}
+                                sx={{
+                                  width: 36,
+                                  height: 36,
+                                  m: 0.5,
+                                  mx: 0.5,
+                                  backgroundColor: getSeatColors(seat),
+                                  color: seat.type === 'AISLE' ? 'inherit' : theme.palette.getContrastText(getSeatColors(seat)),
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  borderRadius: '6px',
+                                  cursor: canSelect ? 'pointer' : 'not-allowed',
+                                  opacity: isBooked || isSelectedByOther ? 0.6 : 1,
+                                  border: seat.type === 'AISLE' ? `1px dashed ${theme.palette.grey[400]}` : 'none',
+                                  fontWeight: 'bold',
+                                  fontSize: '1rem',
+                                }}
+                              >
+                                {seat.type !== 'AISLE' ? seat.number : ''}
+                              </Box>
+                            </Tooltip>
+                          );
+                        })}
                       </Box>
                     ))}
                   </Box>
@@ -966,7 +1003,6 @@ const SeatSelectionPage: React.FC = () => {
                         size="large"
                         disabled={mySelectedSeatIds.length === 0}
                         onClick={() => {
-                          console.log('Proceeding to payment with combo', mySelectedSeatIds);
                           setComboModalOpen(true)
                         }}
                         sx={{ 

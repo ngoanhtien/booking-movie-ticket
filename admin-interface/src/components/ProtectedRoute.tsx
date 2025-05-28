@@ -37,7 +37,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRoles
             const response = await axiosInstance.get('/user/me');
             
             if (response.data && response.data.result) {
-              console.log('Token hợp lệ:', response.data);
               setIsTokenValid(true);
             } else {
               console.error('Response không hợp lệ từ /user/me');
