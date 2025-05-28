@@ -2,6 +2,7 @@ package com.booking.movieticket.service.impl;
 
 import com.booking.movieticket.configuration.payment.SePayConfig;
 import com.booking.movieticket.dto.request.PaymentRequest;
+import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.QrCodeResponse;
 import com.booking.movieticket.entity.Booking;
 import com.booking.movieticket.repository.BookingRepository;
@@ -63,7 +64,7 @@ public class PaymentServiceImpl implements PaymentService {
         String callbackUrl = sePayConfig.getCallbackUrl();
 
         // Giả định và tạo URL QR code cho SePay (trong thực tế cần tích hợp với API của SePay)
-        String qrContent = String.format("https://qr.sepay.vn/img?acc=32271002004&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
+        String qrContent = String.format("https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
                 //  "VPDGY4XfU1HdNkmup9MRma8", // Mã merchant key giả định
                 paymentRequest.getAmount(),
                 paymentId);
@@ -136,7 +137,11 @@ public class PaymentServiceImpl implements PaymentService {
     public void socketPayment(
             Booking booking
     ) {
-        messagingTemplate.convertAndSend("/topic/booking", booking); //messagingTemplate;
+        BookingResponse  bookingResponse = new BookingResponse();
+        bookingResponse.setBookingId(booking.getId());
+        bookingResponse.setStatus(booking.getPaymentStatus());
+
+        messagingTemplate.convertAndSend("/topic/booking", bookingResponse); //messagingTemplate;
 
     }
     @Override

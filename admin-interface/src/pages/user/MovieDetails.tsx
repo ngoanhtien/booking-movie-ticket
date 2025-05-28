@@ -1395,6 +1395,7 @@ const MovieDetails: React.FC = () => {
                                   `/bookings/seat-selection/${st.scheduleId}`,
                                   {
                                     state: {
+                                      roomId: st.roomId,
                                       branchId: branch.branchId,
                                       showtimeId: st.scheduleId,
                                       roomType:

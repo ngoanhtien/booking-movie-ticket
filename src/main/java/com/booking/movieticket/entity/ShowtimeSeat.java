@@ -45,6 +45,8 @@ public class ShowtimeSeat extends BaseEntity {
 
     private Double price;
 
+    private Long userId;
+
     @OneToMany(mappedBy = "showtimeSeat", cascade = CascadeType.ALL)
     private Set<BillDetail> billDetails = new HashSet<>();
 
