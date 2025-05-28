@@ -272,6 +272,7 @@ public class ShowtimeServiceImpl implements ShowtimeService {
                                 .typeSeat(seat.getTypeSeat())
                                 .status(showtimeSeat.getStatus())
                                 .price(showtimeSeat.getPrice())
+                                .userId(showtimeSeat.getUserId())
                                 .build();
                     })
                     .collect(Collectors.toList());
