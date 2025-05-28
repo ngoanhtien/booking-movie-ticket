@@ -24,6 +24,7 @@ public class BookingResponse {
     private List<String> seats;
     private Double totalAmount;
     private List<FoodItem> foodItems;
+    private String status;
 
     @Data
     @NoArgsConstructor

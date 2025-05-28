@@ -2,6 +2,7 @@ package com.booking.movieticket.service.impl;
 
 import com.booking.movieticket.configuration.payment.SePayConfig;
 import com.booking.movieticket.dto.request.PaymentRequest;
+import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.QrCodeResponse;
 import com.booking.movieticket.entity.Booking;
 import com.booking.movieticket.repository.BookingRepository;
@@ -136,7 +137,11 @@ public class PaymentServiceImpl implements PaymentService {
     public void socketPayment(
             Booking booking
     ) {
-        messagingTemplate.convertAndSend("/topic/booking", booking); //messagingTemplate;
+        BookingResponse  bookingResponse = new BookingResponse();
+        bookingResponse.setBookingId(booking.getId());
+        bookingResponse.setStatus(booking.getPaymentStatus());
+
+        messagingTemplate.convertAndSend("/topic/booking", bookingResponse); //messagingTemplate;
 
     }
     @Override
