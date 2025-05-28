@@ -107,6 +107,7 @@ public class BookingServiceImpl implements BookingService {
             for (ShowtimeSeat seat : seatsToBook) {
                 totalSeatPrice += seat.getPrice();
                 seat.setStatus(StatusSeat.BOOKED);
+                seat.setId(userId);
                 log.debug("Marked seat {} as BOOKED, price: {}", seat.getId(), seat.getPrice());
             }
             log.info("Total seat price: {}", totalSeatPrice);
@@ -473,7 +474,7 @@ public class BookingServiceImpl implements BookingService {
         List<Booking> unpaid = bookingRepository.findByPaymentStatusAndCreatedAtBefore("UNPAID", now);
         List<Booking> filtered = unpaid.stream()
                 .filter(booking -> !Boolean.TRUE.equals(booking.getIsDeleted()))
-                .collect(Collectors.toUnmodifiableList());
+                .toList();
         List<Long> collect = filtered.stream().map(Booking::getId).collect(Collectors.toList());
 
         List<ShowtimeSeat> byBookingId = showtimeSeatRepository.findByBookingId(collect, false);
