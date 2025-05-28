@@ -42,7 +42,7 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Generating QR code for payment: {}", paymentRequest);
         
         // Tạo ID thanh toán
-        String paymentId = "PAY" + UUID.randomUUID().toString().substring(0, 8);
+        String paymentId = "PAYMOVIE" + UUID.randomUUID().toString().substring(0, 8);
         
         // Tính thời gian hết hạn (5 phút)
         long expiryTime = LocalDateTime.now().plusMinutes(5).toInstant(ZoneOffset.UTC).toEpochMilli();
@@ -64,7 +64,7 @@ public class PaymentServiceImpl implements PaymentService {
         String callbackUrl = sePayConfig.getCallbackUrl();
 
         // Giả định và tạo URL QR code cho SePay (trong thực tế cần tích hợp với API của SePay)
-        String qrContent = String.format("https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=TPB&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
+        String qrContent = String.format("https://qr.sepay.vn/img?acc=VQRQACHDW3604&bank=MBBANK&amount=%s&des=%s&template=TEMPLATE&download=DOWNLOAD",
                 //  "VPDGY4XfU1HdNkmup9MRma8", // Mã merchant key giả định
                 paymentRequest.getAmount(),
                 paymentId);
@@ -125,7 +125,7 @@ public class PaymentServiceImpl implements PaymentService {
     public boolean updatePaymentStatus(String paymentId, String status) {
         log.info("Updating payment status for paymentId: {} to {}", paymentId, status);
         Optional<Booking> byPaymentId = bookingRepository.checkPaymentId(paymentId);
-        if (byPaymentId.isPresent()&& (byPaymentId.get().getIsDeleted()==null|| byPaymentId.get().getIsDeleted()==false)) {
+        if (byPaymentId.isPresent()&& (byPaymentId.get().getIsDeleted()==null || !byPaymentId.get().getIsDeleted())) {
             byPaymentId.get().setPaymentStatus(status);
             Booking save = bookingRepository.save(byPaymentId.get());
             socketPayment(save);
