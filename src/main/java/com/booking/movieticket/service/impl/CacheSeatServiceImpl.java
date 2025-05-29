@@ -35,4 +35,9 @@ public class CacheSeatServiceImpl implements CacheSeatService {
     public void clearAll() {
         cache.invalidateAll();
     }
+
+    @Override
+    public Map<String, Map<String, Object>> getAll() {
+        return cache.asMap();
+    }
 }
