@@ -519,4 +519,24 @@ public class BookingServiceImpl implements BookingService {
         }
         showtimeSeatRepository.saveAll(byBookingId);
     }
+
+    @Scheduled(fixedDelay = 60000) // Run every minute
+    @Transactional // Added @Transactional to allow database access
+    public void checkSeatCache () {
+        Map<String, Map<String, Object>> all = cacheSeatService.getAll();
+
+        for (Map.Entry<String, Map<String, Object>> entry : all.entrySet()) {
+            String key = entry.getKey();
+            SeatReservationResponse seatReservationResponse = new SeatReservationResponse();
+            Map<String, Object> value = entry.getValue();
+            seatReservationResponse.setUserId(value.get("userId").toString());
+            seatReservationResponse.setTimestamp(Long.parseLong(value.get("timestamp").toString()));
+            if (StatusSeat.SELECTED.toString().equals(value.get("status").toString())) {
+                seatReservationResponse.setStatus(StatusSeat.SELECTED);
+            }
+            seatReservationResponse.setRoomId(Long.parseLong(value.get("roomId").toString()));
+            seatReservationResponse.setScheduleId(Long.parseLong(value.get("scheduleId").toString()));
+            messagingTemplate.convertAndSend("/topic/seats", seatReservationResponse); //messagingTemplate;
+        }
+    }
 }
