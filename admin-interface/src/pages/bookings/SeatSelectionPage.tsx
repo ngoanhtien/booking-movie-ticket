@@ -27,6 +27,8 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import { SocketContext } from '../../App';
 import { bookingService } from '../../services/bookingService';
 import Popover from '@mui/material/Popover';
+import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 
 // Định nghĩa enums và interfaces
 enum SeatStatus {
@@ -156,7 +158,7 @@ const SeatSelectionPage: React.FC = () => {
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
-  const socket = useContext(SocketContext);
+  const { socket, setSocket } = useContext(SocketContext);
 
   // Handle back button click
   const handleBack = () => {
@@ -199,7 +201,7 @@ const SeatSelectionPage: React.FC = () => {
         const apiSeats = response?.result || response?.data || [];
         // Map API data to Seat[]
         const mappedSeats: Seat[] = apiSeats.map((seat: any) => ({
-          id: seat.id.toString(),
+          id: seat.id,
           row: seat.rowName,
           number: parseInt(seat.columnName, 10),
           status: seat.status as SeatStatus,
@@ -276,7 +278,7 @@ const SeatSelectionPage: React.FC = () => {
       setTimerActive(false);
       setTimer(600);
     }
-  }, [mySelectedSeatIds]);
+  }, [mySelectedSeatIds, timerActive]);
 
   // Countdown effect
   useEffect(() => {
@@ -316,7 +318,15 @@ const SeatSelectionPage: React.FC = () => {
 
   // Listen to /topic/seats socket event and log data
   useEffect(() => {
-    if (!socket || !socket.connected) return;
+    console.log('socket get', socket?.connected);
+    if (!socket) {
+      console.log('Socket is not defined');
+      return;
+    }
+    if (!socket.connected) {
+      console.log('Socket is not connected');
+      return;
+    }
 
     // Subscribe to the topic
     const subscription = socket.subscribe('/topic/seats', (message) => {
@@ -324,10 +334,11 @@ const SeatSelectionPage: React.FC = () => {
         const data = JSON.parse(message.body);
         console.log('data on /topic/seats', data);
         // Update the seat in seatLayout in real time
+        console.log('seatLayout', seatLayout);
         setSeatLayout(prevLayout =>
           prevLayout.map(row =>
             row.map(seat =>
-              seat.id === data.seatId.toString()
+              seat.id === data.seatId
                 ? {
                     ...seat,
                     status: data.status,
@@ -340,23 +351,23 @@ const SeatSelectionPage: React.FC = () => {
         // Update selectedSeatIds and mySelectedSeatIds arrays
         setSelectedSeatIds(prev => {
           if (data.status === 'SELECTED') {
-            if (!prev.includes(data.seatId.toString())) {
-              return [...prev, data.seatId.toString()];
+            if (!prev.includes(data.seatId)) {
+              return [...prev, data.seatId];
             }
             return prev;
           } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId.toString());
+            return prev.filter(id => id !== data.seatId);
           }
           return prev;
         });
         setMySelectedSeatIds(prev => {
           if (data.status === 'SELECTED' && user && data.userId && data.userId.toString() === user.id.toString()) {
-            if (!prev.includes(data.seatId.toString())) {
-              return [...prev, data.seatId.toString()];
+            if (!prev.includes(data.seatId)) {
+              return [...prev, data.seatId];
             }
             return prev;
           } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId.toString());
+            return prev.filter(id => id !== data.seatId);
           }
           return prev;
         });
@@ -371,7 +382,7 @@ const SeatSelectionPage: React.FC = () => {
         subscription.unsubscribe();
       }
     };
-  }, [socket && socket.connected, user]);
+  }, [socket, user, seatLayout]);
 
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
@@ -392,26 +403,41 @@ const SeatSelectionPage: React.FC = () => {
       } else {
         updatedSeats = [...prev, seat.id];
       }
-      if (socket && socket.connected && user) {
-      console.log('socket', {
-        seatId: Number(seat.id.replace(/[^0-9]/g, '')),
-        userId: user.id,
+      // log debug
+      console.log('socket', socket, {
+        seatId: seat.id,
+        userId: user?.id,
         status: isSelected ? 'AVAILABLE' : 'SELECTED',
         timestamp: Date.now(),
         roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
         scheduleId: showtimeId ? Number(showtimeId) : undefined,
       });
-        socket.publish({
-          destination: '/app/send',
-          body: JSON.stringify({
-            seatId: Number(seat.id.replace(/[^0-9]/g, '')),
-            userId: user.id,
-            status: isSelected ? 'AVAILABLE' : 'SELECTED',
-            timestamp: Date.now(),
-            roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
-            scheduleId: showtimeId ? Number(showtimeId) : undefined,
-          }),
+
+      // Always create a new socket and client, set it in context, and send after connect
+      if (user) {
+        const sock = new SockJS('http://localhost:8080/api/v1/websocket');
+        const client = new Client({
+          webSocketFactory: () => sock,
+          reconnectDelay: 5000,
+          onConnect: () => {
+            client.publish({
+              destination: '/app/send',
+              body: JSON.stringify({
+                seatId: seat.id,
+                userId: user.id,
+                status: isSelected ? 'AVAILABLE' : 'SELECTED',
+                timestamp: Date.now(),
+                roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+                scheduleId: showtimeId ? Number(showtimeId) : undefined,
+              }),
+            });
+          },
+          onStompError: frame => {
+            console.error('STOMP error:', frame.headers['message']);
+          }
         });
+        setSocket(client);
+        client.activate();
       }
       return updatedSeats;
     });
