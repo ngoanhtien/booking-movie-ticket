@@ -4,8 +4,12 @@ import com.booking.movieticket.configuration.payment.SePayConfig;
 import com.booking.movieticket.dto.request.PaymentRequest;
 import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.QrCodeResponse;
+import com.booking.movieticket.dto.response.SeatReservationResponse;
 import com.booking.movieticket.entity.Booking;
+import com.booking.movieticket.entity.ShowtimeSeat;
+import com.booking.movieticket.entity.enums.StatusSeat;
 import com.booking.movieticket.repository.BookingRepository;
+import com.booking.movieticket.repository.ShowtimeSeatRepository;
 import com.booking.movieticket.service.BookingService;
 import com.booking.movieticket.service.PaymentService;
 import lombok.AccessLevel;
@@ -15,12 +19,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -32,6 +34,7 @@ public class PaymentServiceImpl implements PaymentService {
     BookingService bookingService;
     BookingRepository bookingRepository;
     SimpMessagingTemplate messagingTemplate;
+    ShowtimeSeatRepository showtimeSeatRepository;
 
 
     // Trong môi trường thực tế, cần lưu trạng thái này vào database
@@ -128,11 +131,34 @@ public class PaymentServiceImpl implements PaymentService {
         if (byPaymentId.isPresent()&& (byPaymentId.get().getIsDeleted()==null || !byPaymentId.get().getIsDeleted())) {
             byPaymentId.get().setPaymentStatus(status);
             Booking save = bookingRepository.save(byPaymentId.get());
+            List<ShowtimeSeat> showtimeSeats =  save.getShowtimeSeats();
+            for (ShowtimeSeat seat :showtimeSeats){
+                SeatReservationResponse seatReservationResponse = buildSuccessResponse(seat.getSeat().getRoom().getId()
+                        , seat.getBooking().getShowtime().getSchedule().getId(), seat.getSeat().getId(), seat.getUserId().toString(), StatusSeat.BOOKED);
+                messagingTemplate.convertAndSend("/topic/seats", seatReservationResponse); //messagingTemplate;
+
+            }
             socketPayment(save);
             return true;
         }
 
         return false;
+    }
+
+    private SeatReservationResponse buildSuccessResponse(
+            Long roomId,
+            Long scheduleId,
+            Long seatId,
+            String userId,
+            StatusSeat status) {
+        return SeatReservationResponse.builder()
+                .seatId(seatId)
+                .status(status)
+                .userId(userId)
+                .roomId(roomId)
+                .scheduleId(scheduleId)
+                .timestamp(Instant.now().toEpochMilli())
+                .build();
     }
     public void socketPayment(
             Booking booking

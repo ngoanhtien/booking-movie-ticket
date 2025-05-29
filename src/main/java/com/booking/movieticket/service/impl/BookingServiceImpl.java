@@ -4,10 +4,12 @@ import com.booking.movieticket.dto.request.BookingRequest;
 import com.booking.movieticket.dto.request.SeatReservationRequest;
 import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.BookingHistoryResponse;
+import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.SeatReservationResponse;
 import com.booking.movieticket.entity.*;
 import com.booking.movieticket.entity.compositekey.BillFoodId;
 import com.booking.movieticket.entity.compositekey.ShowtimeId;
+import com.booking.movieticket.entity.enums.BookingStatus;
 import com.booking.movieticket.entity.enums.StatusBill;
 import com.booking.movieticket.entity.enums.StatusSeat;
 import com.booking.movieticket.entity.enums.BookingStatus;
@@ -44,6 +46,8 @@ public class BookingServiceImpl implements BookingService {
     private final SeatSocketService seatSocketService;
     private final SimpMessagingTemplate messagingTemplate;
     private final BillFoodRepository billFoodRepository;
+    private final CacheSeatService cacheSeatService;
+    private final BillDetailRepository billDetailRepository;
     @Override
     @Transactional
     public BookingResponse createBooking(Long userId, BookingRequest bookingRequest) {
@@ -73,6 +77,7 @@ public class BookingServiceImpl implements BookingService {
             Movie movie = schedule.getMovie();
             Branch branch = room.getBranch();
             String  paymentId = bookingRequest.getPaymentId();
+//            CheckSeatCache(bookingRequest.getSeatIds(), bookingRequest.getRoomId(), bookingRequest.getScheduleId(), userId);
 
             log.info("Retrieving selected ShowtimeSeats...");
             List<Long> selectedShowtimeSeatIds = bookingRequest.getSeatIds();
@@ -107,6 +112,7 @@ public class BookingServiceImpl implements BookingService {
             for (ShowtimeSeat seat : seatsToBook) {
                 totalSeatPrice += seat.getPrice();
                 seat.setStatus(StatusSeat.BOOKED);
+                seat.setUserId(userId);
                 log.debug("Marked seat {} as BOOKED, price: {}", seat.getId(), seat.getPrice());
             }
             log.info("Total seat price: {}", totalSeatPrice);
@@ -242,7 +248,7 @@ public class BookingServiceImpl implements BookingService {
             } else {
                 log.info("No food items in this booking request.");
             }
-
+            List<BillDetail> billDetails = new ArrayList<>();
             log.info("Processing BillDetails for {} seats for Bill ID: {}...", updatedShowtimeSeatsForBookingObject.size(), savedBill.getId());
             for (ShowtimeSeat seat : updatedShowtimeSeatsForBookingObject) {
                 socketSeatBooking(
@@ -262,8 +268,10 @@ public class BookingServiceImpl implements BookingService {
                 billDetail.setShowtimeSeat(seat);
                 billDetail.setIsDeleted(false);
                 savedBill.addBillDetail(billDetail);
+                billDetails.add(billDetail);
                 log.debug("Populated BillDetail (pre-save Bill again): BillID={}, ShowtimeSeatID={}", savedBill.getId(), seat.getId());
             }
+            billDetailRepository.saveAllAndFlush(billDetails);
             log.info("Attempting to save Bill (ID: {}) again to persist BillDetails...", savedBill.getId());
             billRepository.saveAndFlush(savedBill);
             log.info("SUCCESS: Bill (ID: {}) re-saved with {} BillDetails.", savedBill.getId(), savedBill.getBillDetails().size());
@@ -306,6 +314,29 @@ public class BookingServiceImpl implements BookingService {
             log.info("========= END CREATE BOOKING PROCESS FOR USER ID: {} =========", userId);
         }
     }
+
+//    private void CheckSeatCache(List<Long> seatIds, Long roomId, Long scheduleId, Long userId) {
+//        log.info("Checking seat cache for roomId: {}, scheduleId: {}, seatIds: {}", roomId, scheduleId, seatIds);
+//        for (Long seatId : seatIds) {
+//            String seatKey = buildSeatKey(roomId, scheduleId, seatId);
+//            Map<String, Object> stringObjectMap =
+//                    cacheSeatService.get(seatKey);
+//            log.debug("Seat cache checked for seatId: {}, roomId: {}, scheduleId: {}", seatId, roomId, scheduleId);
+//
+//            if (stringObjectMap == null || (stringObjectMap.get("userId").toString().equals(userId)
+//                    && stringObjectMap.get("status").toString().equals(StatusSeat.SELECTED))) {
+//                return;
+//            }
+//
+//            throw new AppException(ErrorCode.SEAT_ALREADY_BOOKED,
+//                    "Seat with ID " + seatId + " is already booked or reserved by another user.");
+//        }
+//    }
+
+    private String buildSeatKey(Long roomId, Long scheduleId, Long seatId) {
+        return String.format("%d-%d-%d", roomId, scheduleId, seatId);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public BookingResponse getBookingDetails(Long bookingId) {
