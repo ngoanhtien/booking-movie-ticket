@@ -74,7 +74,7 @@ const BookingConfirmationPage: React.FC = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { t } = useTranslation();
-  const socket = useContext(SocketContext);
+  const { socket, setSocket } = useContext(SocketContext);
 
   // Get html from query string if present
   const searchParams = new URLSearchParams(location.search);
@@ -100,7 +100,7 @@ const BookingConfirmationPage: React.FC = () => {
   // Listen to /topic/booking for payment success
   useEffect(() => {
     if (!socket || !socket.connected || bookingComplete) return;
-    const subscription = socket.subscribe('/topic/booking', (message) => {
+    const subscription = socket.subscribe('/topic/booking', (message: any) => {
       try {
         // You can parse and check message.body if needed
         setBookingComplete(true);
@@ -114,7 +114,7 @@ const BookingConfirmationPage: React.FC = () => {
         subscription.unsubscribe();
       }
     };
-  }, [socket && socket.connected, bookingComplete]);
+  }, [socket, bookingComplete]);
 
   // Handle back button click
   const handleBack = () => {
