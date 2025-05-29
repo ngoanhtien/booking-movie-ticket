@@ -47,7 +47,7 @@ public class PaymentController {
         String paymentId = payload.get("content");
         String status = payload.get("status");
 
-        Pattern pattern = Pattern.compile("PAY[^.]+");
+        Pattern pattern = Pattern.compile("PAYMOVIE[^.]+");
         Matcher matcher = pattern.matcher(paymentId);
 
         if (!matcher.find()) {

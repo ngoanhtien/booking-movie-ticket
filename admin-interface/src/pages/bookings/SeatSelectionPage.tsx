@@ -27,6 +27,8 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import { SocketContext } from '../../App';
 import { bookingService } from '../../services/bookingService';
 import Popover from '@mui/material/Popover';
+import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 
 // Định nghĩa enums và interfaces
 enum SeatStatus {
@@ -129,10 +131,6 @@ const SeatSelectionPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
-  const { t } = useTranslation();
-  // Extract parameters from location state
-  const branchId = location.state?.branchId;
-  const roomType = location.state?.roomType;
   const selectedDate = location.state?.selectedDate;
   const movieId = location.state?.movieId;
   
@@ -160,21 +158,7 @@ const SeatSelectionPage: React.FC = () => {
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
-  const socket = useContext(SocketContext);
-  
-  // Thêm hàm để lấy ghế đã đặt từ localStorage
-  const getBookedSeats = (): string[] => {
-    try {
-      const savedBookingsString = localStorage.getItem('bookedSeats');
-      if (!savedBookingsString) return [];
-      
-      const savedBookings: Record<string, string[]> = JSON.parse(savedBookingsString);
-      return savedBookings[showtimeId as string] || [];
-    } catch (err) {
-      console.error('Lỗi khi lấy thông tin ghế đã đặt:', err);
-      return [];
-    }
-  };
+  const { socket, setSocket } = useContext(SocketContext);
 
   // Handle back button click
   const handleBack = () => {
@@ -217,7 +201,7 @@ const SeatSelectionPage: React.FC = () => {
         const apiSeats = response?.result || response?.data || [];
         // Map API data to Seat[]
         const mappedSeats: Seat[] = apiSeats.map((seat: any) => ({
-          id: seat.id.toString(),
+          id: seat.id,
           row: seat.rowName,
           number: parseInt(seat.columnName, 10),
           status: seat.status as SeatStatus,
@@ -256,7 +240,7 @@ const SeatSelectionPage: React.FC = () => {
     fetchSeatLayout();
   }, [showtimeId, selectedDate]);
 
-  // On mount, restore selectedCombos from location.state if present, otherwise from localStorage
+  // On mount, restore selectedCombos từ location.state nếu có, nếu không thì từ localStorage
   useEffect(() => {
     let restoredCombos = {};
     if (location.state && location.state.selectedCombos) {
@@ -266,34 +250,35 @@ const SeatSelectionPage: React.FC = () => {
     }
     setSelectedCombos(restoredCombos);
 
-    const savedSeats = JSON.parse(localStorage.getItem('selectedSeats') || '[]');
+    // KHÔNG CẦN selectedSeats nữa, chỉ cần khôi phục mySelectedSeatIds nếu muốn giữ trạng thái chọn ghế của user
+    const savedMySeats = JSON.parse(localStorage.getItem('mySelectedSeatIds') || '[]');
     const savedTimer = parseInt(localStorage.getItem('seatTimer') || '600', 10);
     const savedActive = localStorage.getItem('seatTimerActive') === '1';
-    if (savedSeats.length > 0) {
-      setSelectedSeats(savedSeats);
+    if (savedMySeats.length > 0) {
+      setMySelectedSeatIds(savedMySeats);
       setTimer(savedTimer);
       setTimerActive(savedActive);
     }
   }, []);
 
-  // Save selectedSeats, timer, and selectedCombos to localStorage on change
+  // Save mySelectedSeatIds, timer, and selectedCombos to localStorage on change
   useEffect(() => {
-    localStorage.setItem('selectedSeats', JSON.stringify(selectedSeats));
+    localStorage.setItem('mySelectedSeatIds', JSON.stringify(mySelectedSeatIds));
     localStorage.setItem('seatTimer', timer.toString());
     localStorage.setItem('seatTimerActive', timerActive ? '1' : '0');
     localStorage.setItem('selectedCombos', JSON.stringify(selectedCombos));
-  }, [selectedSeats, timer, timerActive, selectedCombos]);
+  }, [mySelectedSeatIds, timer, timerActive, selectedCombos]);
 
   // Start timer when first seat is selected, reset if all seats are cleared
   useEffect(() => {
-    if (selectedSeats.length > 0 && !timerActive) {
+    if (mySelectedSeatIds.length > 0 && !timerActive) {
       setTimerActive(true);
     }
-    if (selectedSeats.length === 0 && timerActive) {
+    if (mySelectedSeatIds.length === 0 && timerActive) {
       setTimerActive(false);
       setTimer(600);
     }
-  }, [selectedSeats]);
+  }, [mySelectedSeatIds, timerActive]);
 
   // Countdown effect
   useEffect(() => {
@@ -333,7 +318,15 @@ const SeatSelectionPage: React.FC = () => {
 
   // Listen to /topic/seats socket event and log data
   useEffect(() => {
-    if (!socket || !socket.connected) return;
+    console.log('socket get', socket?.connected);
+    if (!socket) {
+      console.log('Socket is not defined');
+      return;
+    }
+    if (!socket.connected) {
+      console.log('Socket is not connected');
+      return;
+    }
 
     // Subscribe to the topic
     const subscription = socket.subscribe('/topic/seats', (message) => {
@@ -341,10 +334,11 @@ const SeatSelectionPage: React.FC = () => {
         const data = JSON.parse(message.body);
         console.log('data on /topic/seats', data);
         // Update the seat in seatLayout in real time
+        console.log('seatLayout', seatLayout);
         setSeatLayout(prevLayout =>
           prevLayout.map(row =>
             row.map(seat =>
-              seat.id === data.seatId.toString()
+              seat.id === data.seatId
                 ? {
                     ...seat,
                     status: data.status,
@@ -357,23 +351,23 @@ const SeatSelectionPage: React.FC = () => {
         // Update selectedSeatIds and mySelectedSeatIds arrays
         setSelectedSeatIds(prev => {
           if (data.status === 'SELECTED') {
-            if (!prev.includes(data.seatId.toString())) {
-              return [...prev, data.seatId.toString()];
+            if (!prev.includes(data.seatId)) {
+              return [...prev, data.seatId];
             }
             return prev;
           } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId.toString());
+            return prev.filter(id => id !== data.seatId);
           }
           return prev;
         });
         setMySelectedSeatIds(prev => {
           if (data.status === 'SELECTED' && user && data.userId && data.userId.toString() === user.id.toString()) {
-            if (!prev.includes(data.seatId.toString())) {
-              return [...prev, data.seatId.toString()];
+            if (!prev.includes(data.seatId)) {
+              return [...prev, data.seatId];
             }
             return prev;
           } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId.toString());
+            return prev.filter(id => id !== data.seatId);
           }
           return prev;
         });
@@ -388,11 +382,10 @@ const SeatSelectionPage: React.FC = () => {
         subscription.unsubscribe();
       }
     };
-  }, [socket && socket.connected, user]);
+  }, [socket, user, seatLayout]);
 
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
-    console.log('seat', seat);
     // Nếu ghế đã BOOKED hoặc là AISLE hoặc SELECTED của người khác thì không cho chọn/bỏ chọn
     if (
       seat.status === SeatStatus.Booked ||
@@ -401,32 +394,50 @@ const SeatSelectionPage: React.FC = () => {
     ) {
       return;
     }
-    console.log(selectedSeats);
-    
-    setSelectedSeats(prev => {
+    // Sử dụng mySelectedSeatIds thay cho selectedSeats
+    setMySelectedSeatIds(prev => {
       const isSelected = prev.includes(seat.id);
       let updatedSeats;
       if (isSelected) {
         updatedSeats = prev.filter(id => id !== seat.id);
-        setMySelectedSeatIds(myPrev => (myPrev ? myPrev.filter(id => id !== seat.id) : []));
       } else {
         updatedSeats = [...prev, seat.id];
-        if (user && (!seat.userId || String(seat.userId) === String(user.id))) {
-          setMySelectedSeatIds(myPrev => (myPrev ? [...myPrev, seat.id] : [seat.id]));
-        }
       }
-      if (socket && socket.connected && user) {
-        socket.publish({
-          destination: '/app/send',
-          body: JSON.stringify({
-            seatId: Number(seat.id.replace(/[^0-9]/g, '')),
-            userId: user.id,
-            status: isSelected ? 'AVAILABLE' : 'SELECTED',
-            timestamp: Date.now(),
-            roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
-            scheduleId: showtimeId ? Number(showtimeId) : undefined,
-          }),
+      // log debug
+      console.log('socket', socket, {
+        seatId: seat.id,
+        userId: user?.id,
+        status: isSelected ? 'AVAILABLE' : 'SELECTED',
+        timestamp: Date.now(),
+        roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+        scheduleId: showtimeId ? Number(showtimeId) : undefined,
+      });
+
+      // Always create a new socket and client, set it in context, and send after connect
+      if (user) {
+        const sock = new SockJS('http://localhost:8080/api/v1/websocket');
+        const client = new Client({
+          webSocketFactory: () => sock,
+          reconnectDelay: 5000,
+          onConnect: () => {
+            client.publish({
+              destination: '/app/send',
+              body: JSON.stringify({
+                seatId: seat.id,
+                userId: user.id,
+                status: isSelected ? 'AVAILABLE' : 'SELECTED',
+                timestamp: Date.now(),
+                roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+                scheduleId: showtimeId ? Number(showtimeId) : undefined,
+              }),
+            });
+          },
+          onStompError: frame => {
+            console.error('STOMP error:', frame.headers['message']);
+          }
         });
+        setSocket(client);
+        client.activate();
       }
       return updatedSeats;
     });
@@ -447,13 +458,8 @@ const SeatSelectionPage: React.FC = () => {
 
   // Get seat color based on status and typeSeat
   const getSeatColors = (seat: Seat) => {
-    // Nếu ghế SELECTED và là của mình: xanh đậm green
-    if (
-      seat.status === SeatStatus.Selected &&
-      seat.userId &&
-      user &&
-      seat.userId.toString() === user.id.toString()
-    ) {
+    // Nếu ghế nằm trong mySelectedSeatIds => xanh đậm green
+    if (mySelectedSeatIds.includes(seat.id)) {
       return '#388e3c'; // Xanh đậm green
     }
     // Nếu ghế SELECTED của người khác: xanh nhạt green
@@ -463,7 +469,7 @@ const SeatSelectionPage: React.FC = () => {
     ) {
       return '#a5d6a7'; // Xanh nhạt green
     }
-    if (seat.status === SeatStatus.Booked) return '#bdbdbd'; // Gray
+    if ((seat.status as string) === SeatStatus.Booked || seat.status === SeatStatus.Booked) return '#d32f2f'; // Đỏ đậm
     if (seat.status === SeatStatus.Available) {
       switch (seat.type) {
         case 'VIP':
