@@ -79,6 +79,7 @@ const BookingConfirmationPage: React.FC = () => {
   // Get html from query string if present
   const searchParams = new URLSearchParams(location.search);
   const htmlRaw = searchParams.get('html');
+  const bookingId = searchParams.get('bookingId');
   const htmlDecoded = htmlRaw ? decodeURIComponent(htmlRaw) : null;
 
   // Get state from navigation
@@ -93,6 +94,9 @@ const BookingConfirmationPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [bookingComplete, setBookingComplete] = useState<boolean>(false);
   const [bookingCode, setBookingCode] = useState<string>("");
+  const [paymentInfo, setPaymentInfo] = useState<any>(null);
+  const [paymentInfoLoading, setPaymentInfoLoading] = useState(false);
+  const [paymentInfoError, setPaymentInfoError] = useState<string | null>(null);
 
   // Get authentication state
   const { isAuthenticated } = useSelector((state: RootState) => state.auth);
@@ -115,6 +119,25 @@ const BookingConfirmationPage: React.FC = () => {
       }
     };
   }, [socket, bookingComplete]);
+
+  // Fetch payment info if paymentId is present
+  useEffect(() => {
+    console.log('bookingId', bookingId);
+    if (!bookingId) return;
+    setPaymentInfoLoading(true);
+    setPaymentInfoError(null);
+    axiosInstance.get(`/payment/${bookingId}`)
+      .then(res => {
+        console.log('payment info', res.data);
+        setPaymentInfo(res.data?.result || res.data?.data || res.data);
+      })
+      .catch(err => {
+        setPaymentInfoError(err?.message || 'Lỗi khi lấy thông tin thanh toán');
+      })
+      .finally(() => {
+        setPaymentInfoLoading(false);
+      });
+  }, [bookingId]);
 
   // Handle back button click
   const handleBack = () => {
@@ -405,14 +428,112 @@ const BookingConfirmationPage: React.FC = () => {
                   Thông tin đặt vé
                 </Typography>
 
-                {/* Movie & Showtime Details */}
-                <Grid container spacing={3} sx={{ mb: 3 }}>
-                  <Grid item xs={12} sm={6}>
+                {/* Nếu đang loading payment info */}
+                {paymentInfoLoading ? (
+                  <Box display="flex" flexDirection="column" alignItems="center" my={4}>
+                    <CircularProgress />
+                    <Typography mt={2}>Đang tải thông tin đặt vé...</Typography>
+                  </Box>
+                ) : paymentInfoError ? (
+                  <Alert severity="error" sx={{ mb: 2 }}>{paymentInfoError}</Alert>
+                ) : paymentInfo ? (
+                  <>
+                    {/* Thông tin từ paymentInfo */}
+                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: 2 }}>
+                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin phim</Typography>
+                      <Typography variant="body1" sx={{ mb: 1 }}><strong>Phim:</strong> {paymentInfo.movie?.movieName}</Typography>
+                      <Typography variant="body1"><strong>Định dạng:</strong> {paymentInfo.movie?.format}</Typography>
+                      <Typography variant="body1"><strong>Thời gian:</strong> {paymentInfo.movie?.startTime} - {paymentInfo.movie?.endTime}</Typography>
+                      <Typography variant="body1"><strong>Ngày:</strong> {paymentInfo.movie?.date}</Typography>
+                    </Paper>
+                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.secondary.main, 0.05), borderRadius: 2 }}>
+                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin rạp</Typography>
+                      <Typography variant="body1" sx={{ mb: 1 }}><strong>Rạp:</strong> {paymentInfo.cinema?.cinemaName}</Typography>
+                      <Typography variant="body1"><strong>Phòng:</strong> {paymentInfo.cinema?.roomName}</Typography>
+                      <Typography variant="body1"><strong>Địa chỉ:</strong> {paymentInfo.cinema?.address}</Typography>
+                    </Paper>
+                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.success.main, 0.05), borderRadius: 2 }}>
+                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin ghế</Typography>
+                      <Typography variant="body1"><strong>Số lượng ghế:</strong> {paymentInfo.seats?.length}</Typography>
+                      <Typography variant="body1"><strong>Ghế đã chọn:</strong> {paymentInfo.seats?.join(', ')}</Typography>
+                    </Paper>
+                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.info.main, 0.05), borderRadius: 2 }}>
+                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin thanh toán</Typography>
+                      <Typography variant="body1"><strong>Mã đặt vé:</strong> {paymentInfo.bookingCode}</Typography>
+                      <Typography variant="body1"><strong>Tổng tiền:</strong> <b style={{ color: theme.palette.primary.main }}>{Number(paymentInfo.totalAmount).toLocaleString('vi-VN')}đ</b></Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>* Giá đã bao gồm thuế VAT</Typography>
+                    </Paper>
+                  </>
+                ) : (
+                  // Fallback: Thông tin từ bookingState như cũ
+                  <>
+                    {/* Movie & Showtime Details */}
+                    <Grid container spacing={3} sx={{ mb: 3 }}>
+                      <Grid item xs={12} sm={6}>
+                        <Paper
+                          elevation={0}
+                          sx={{
+                            p: 2,
+                            bgcolor: alpha(theme.palette.primary.main, 0.05),
+                            borderRadius: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="subtitle1"
+                            gutterBottom
+                            fontWeight="bold"
+                          >
+                            Thông tin phim
+                          </Typography>
+                          <Typography variant="body1" sx={{ mb: 1 }}>
+                            <strong>Phim:</strong>{" "}
+                            {bookingState.showtimeInfo.movieName}
+                          </Typography>
+                          <Typography variant="body1">
+                            <strong>Thời gian:</strong>{" "}
+                            {bookingState.showtimeInfo.scheduleTime}
+                          </Typography>
+                          <Typography variant="body1">
+                            <strong>Ngày:</strong>{" "}
+                            {bookingState.showtimeInfo.scheduleDate}
+                          </Typography>
+                        </Paper>
+                      </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <Paper
+                          elevation={0}
+                          sx={{
+                            p: 2,
+                            bgcolor: alpha(theme.palette.secondary.main, 0.05),
+                            borderRadius: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="subtitle1"
+                            gutterBottom
+                            fontWeight="bold"
+                          >
+                            Thông tin rạp
+                          </Typography>
+                          <Typography variant="body1" sx={{ mb: 1 }}>
+                            <strong>Rạp:</strong>{" "}
+                            {bookingState.showtimeInfo.branchName}
+                          </Typography>
+                          <Typography variant="body1">
+                            <strong>Phòng:</strong>{" "}
+                            {bookingState.showtimeInfo.roomName}
+                          </Typography>
+                        </Paper>
+                      </Grid>
+                    </Grid>
+
+                    {/* Seat Details */}
                     <Paper
                       elevation={0}
                       sx={{
                         p: 2,
-                        bgcolor: alpha(theme.palette.primary.main, 0.05),
+                        mb: 3,
+                        bgcolor: alpha(theme.palette.success.main, 0.05),
                         borderRadius: 2,
                       }}
                     >
@@ -421,28 +542,92 @@ const BookingConfirmationPage: React.FC = () => {
                         gutterBottom
                         fontWeight="bold"
                       >
-                        Thông tin phim
-                      </Typography>
-                      <Typography variant="body1" sx={{ mb: 1 }}>
-                        <strong>Phim:</strong>{" "}
-                        {bookingState.showtimeInfo.movieName}
+                        Thông tin ghế
                       </Typography>
                       <Typography variant="body1">
-                        <strong>Thời gian:</strong>{" "}
-                        {bookingState.showtimeInfo.scheduleTime}
+                        <strong>Số lượng ghế:</strong>{" "}
+                        {bookingState.selectedSeats.length}
                       </Typography>
                       <Typography variant="body1">
-                        <strong>Ngày:</strong>{" "}
-                        {bookingState.showtimeInfo.scheduleDate}
+                        <strong>Ghế đã chọn:</strong>{" "}
+                        {bookingState.selectedSeats.join(", ")}
                       </Typography>
                     </Paper>
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
+
+                    {/* Combo summary if any */}
+                    {Object.values(selectedCombos).some((qty) => qty > 0) && (
+                      <Paper
+                        elevation={0}
+                        sx={{
+                          p: 2,
+                          mb: 4,
+                          bgcolor: alpha(theme.palette.warning.main, 0.05),
+                          borderRadius: 2,
+                        }}
+                      >
+                        <Typography
+                          variant="subtitle1"
+                          gutterBottom
+                          fontWeight="bold"
+                          color="#d81b60"
+                        >
+                          Combo đã chọn
+                        </Typography>
+                        <List dense>
+                          {Object.entries(selectedCombos).map(([id, qty]) => {
+                            if (!qty) return null;
+                            const combo = comboList.find((c) => c.id === id);
+                            if (!combo) return null;
+                            return (
+                              <ListItem key={id} sx={{ py: 0.5 }}>
+                                <img
+                                  src={combo.image}
+                                  alt={combo.name}
+                                  style={{
+                                    width: 36,
+                                    height: 36,
+                                    borderRadius: 6,
+                                    marginRight: 12,
+                                  }}
+                                />
+                                <ListItemText
+                                  primary={
+                                    <>
+                                      <b>{combo.name}</b> x {qty}
+                                    </>
+                                  }
+                                  secondary={
+                                    combo.price.toLocaleString("vi-VN") +
+                                    "đ / combo"
+                                  }
+                                />
+                                <Typography fontWeight="bold" color="#d81b60">
+                                  {(combo.price * qty).toLocaleString("vi-VN")}đ
+                                </Typography>
+                              </ListItem>
+                            );
+                          })}
+                        </List>
+                        <Divider sx={{ my: 1 }} />
+                        <Box
+                          display="flex"
+                          justifyContent="space-between"
+                          alignItems="center"
+                        >
+                          <Typography fontWeight="bold">Tổng combo:</Typography>
+                          <Typography fontWeight="bold" color="#d81b60">
+                            {comboTotal.toLocaleString("vi-VN")}đ
+                          </Typography>
+                        </Box>
+                      </Paper>
+                    )}
+                    {/* Payment Details */}
                     <Paper
                       elevation={0}
                       sx={{
                         p: 2,
-                        bgcolor: alpha(theme.palette.secondary.main, 0.05),
+                        mb: 4,
+                        bgcolor: alpha(theme.palette.info.main, 0.05),
                         borderRadius: 2,
                       }}
                     >
@@ -451,155 +636,34 @@ const BookingConfirmationPage: React.FC = () => {
                         gutterBottom
                         fontWeight="bold"
                       >
-                        Thông tin rạp
+                        Thông tin thanh toán
                       </Typography>
-                      <Typography variant="body1" sx={{ mb: 1 }}>
-                        <strong>Rạp:</strong>{" "}
-                        {bookingState.showtimeInfo.branchName}
-                      </Typography>
-                      <Typography variant="body1">
-                        <strong>Phòng:</strong>{" "}
-                        {bookingState.showtimeInfo.roomName}
+                      <Grid container alignItems="center">
+                        <Grid item xs={8}>
+                          <Typography variant="body1">
+                            <strong>Tổng tiền:</strong>
+                          </Typography>
+                        </Grid>
+                        <Grid item xs={4} sx={{ textAlign: "right" }}>
+                          <Typography
+                            variant="h6"
+                            fontWeight="bold"
+                            color="primary"
+                          >
+                            {bookingState.totalPrice.toLocaleString("vi-VN")}đ
+                          </Typography>
+                        </Grid>
+                      </Grid>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 1 }}
+                      >
+                        * Giá đã bao gồm thuế VAT
                       </Typography>
                     </Paper>
-                  </Grid>
-                </Grid>
-
-                {/* Seat Details */}
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: 2,
-                    mb: 3,
-                    bgcolor: alpha(theme.palette.success.main, 0.05),
-                    borderRadius: 2,
-                  }}
-                >
-                  <Typography
-                    variant="subtitle1"
-                    gutterBottom
-                    fontWeight="bold"
-                  >
-                    Thông tin ghế
-                  </Typography>
-                  <Typography variant="body1">
-                    <strong>Số lượng ghế:</strong>{" "}
-                    {bookingState.selectedSeats.length}
-                  </Typography>
-                  <Typography variant="body1">
-                    <strong>Ghế đã chọn:</strong>{" "}
-                    {bookingState.selectedSeats.join(", ")}
-                  </Typography>
-                </Paper>
-
-                {/* Combo summary if any */}
-                {Object.values(selectedCombos).some((qty) => qty > 0) && (
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 2,
-                      mb: 4,
-                      bgcolor: alpha(theme.palette.warning.main, 0.05),
-                      borderRadius: 2,
-                    }}
-                  >
-                    <Typography
-                      variant="subtitle1"
-                      gutterBottom
-                      fontWeight="bold"
-                      color="#d81b60"
-                    >
-                      Combo đã chọn
-                    </Typography>
-                    <List dense>
-                      {Object.entries(selectedCombos).map(([id, qty]) => {
-                        if (!qty) return null;
-                        const combo = comboList.find((c) => c.id === id);
-                        if (!combo) return null;
-                        return (
-                          <ListItem key={id} sx={{ py: 0.5 }}>
-                            <img
-                              src={combo.image}
-                              alt={combo.name}
-                              style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 6,
-                                marginRight: 12,
-                              }}
-                            />
-                            <ListItemText
-                              primary={
-                                <>
-                                  <b>{combo.name}</b> x {qty}
-                                </>
-                              }
-                              secondary={
-                                combo.price.toLocaleString("vi-VN") +
-                                "đ / combo"
-                              }
-                            />
-                            <Typography fontWeight="bold" color="#d81b60">
-                              {(combo.price * qty).toLocaleString("vi-VN")}đ
-                            </Typography>
-                          </ListItem>
-                        );
-                      })}
-                    </List>
-                    <Divider sx={{ my: 1 }} />
-                    <Box
-                      display="flex"
-                      justifyContent="space-between"
-                      alignItems="center"
-                    >
-                      <Typography fontWeight="bold">Tổng combo:</Typography>
-                      <Typography fontWeight="bold" color="#d81b60">
-                        {comboTotal.toLocaleString("vi-VN")}đ
-                      </Typography>
-                    </Box>
-                  </Paper>
+                  </>
                 )}
-                {/* Payment Details */}
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: 2,
-                    mb: 4,
-                    bgcolor: alpha(theme.palette.info.main, 0.05),
-                    borderRadius: 2,
-                  }}
-                >
-                  <Typography
-                    variant="subtitle1"
-                    gutterBottom
-                    fontWeight="bold"
-                  >
-                    Thông tin thanh toán
-                  </Typography>
-                  <Grid container alignItems="center">
-                    <Grid item xs={8}>
-                      <Typography variant="body1">
-                        <strong>Tổng tiền:</strong>
-                      </Typography>
-                    </Grid>
-                    <Grid item xs={4} sx={{ textAlign: "right" }}>
-                      <Typography
-                        variant="h6"
-                        fontWeight="bold"
-                        color="primary"
-                      >
-                        {bookingState.totalPrice.toLocaleString("vi-VN")}đ
-                      </Typography>
-                    </Grid>
-                  </Grid>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ mt: 1 }}
-                  >
-                    * Giá đã bao gồm thuế VAT
-                  </Typography>
-                </Paper>
 
                 <Box sx={{ mt: 4, display: "flex", flexDirection: 'column', alignItems: 'center', justifyContent: "center" }}>
                   {/* Payment status message */}
