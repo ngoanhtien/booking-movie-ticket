@@ -23,8 +23,11 @@ const queryClient = new QueryClient({
   },
 });
 
-// Create a context for the socket.io socket
-export const SocketContext = createContext<Client | null>(null);
+// Create a context for the socket and setter
+export const SocketContext = createContext<{
+  socket: Client | null;
+  setSocket: (client: Client | null) => void;
+}>({ socket: null, setSocket: () => {} });
 
 const App: React.FC = () => {
   const [stompClient, setStompClient] = useState<Client | null>(null);
@@ -54,7 +57,7 @@ const App: React.FC = () => {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <QueryClientProvider client={queryClient}>
-          <SocketContext.Provider value={stompClient}>
+          <SocketContext.Provider value={{ socket: stompClient, setSocket: setStompClient }}>
             <BrowserRouter>
               <AuthCheck />
               <AppRoutes />
