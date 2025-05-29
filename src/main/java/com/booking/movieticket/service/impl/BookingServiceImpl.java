@@ -253,7 +253,7 @@ public class BookingServiceImpl implements BookingService {
             for (ShowtimeSeat seat : updatedShowtimeSeatsForBookingObject) {
                 socketSeatBooking(
                         SeatReservationRequest.builder()
-                                .seatId(seat.getSeat().getId())
+                                .seatId(seat.getId())
                                 .userId(user.getId().toString())
                                 .status(StatusSeat.BOOKED)
                                 .timestamp(System.currentTimeMillis())
