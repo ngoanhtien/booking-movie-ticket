@@ -282,21 +282,19 @@ const SeatSelectionPage: React.FC = () => {
         });
     }
   }, [comboModalOpen]);
+  
 
   // Listen to /topic/seats socket event and log data
   useEffect(() => {
-    console.log('socket get', socket?.connected);
     if (!socket) {
       console.log('Socket is not defined');
-      return;
     }
-    if (!socket.connected) {
+    if (!socket?.connected) {
       console.log('Socket is not connected');
-      return;
     }
 
     // Subscribe to the topic
-    const subscription = socket.subscribe('/topic/seats', (message) => {
+    const subscription = socket?.subscribe('/topic/seats', (message) => {
       try {
         const data = JSON.parse(message.body);
         console.log('data on /topic/seats', data);
@@ -371,41 +369,22 @@ const SeatSelectionPage: React.FC = () => {
         updatedSeats = [...prev, seat.id];
       }
       // log debug
-      console.log('socket', socket, {
-        seatId: seat.id,
-        userId: user?.id,
-        status: isSelected ? 'AVAILABLE' : 'SELECTED',
-        timestamp: Date.now(),
-        roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
-        scheduleId: showtimeId ? Number(showtimeId) : undefined,
-      });
-
+      console.log('socket check connect', socket?.connected);
+      console.log('socket publish', socket?.publish);
+      
       // Always create a new socket and client, set it in context, and send after connect
-      if (user) {
-        const sock = new SockJS('http://localhost:8080/api/v1/websocket');
-        const client = new Client({
-          webSocketFactory: () => sock,
-          reconnectDelay: 5000,
-          onConnect: () => {
-            console.log('reconnect send socket')
-            client.publish({
-              destination: '/app/send',
-              body: JSON.stringify({
-                seatId: seat.id,
-                userId: user.id,
-                status: isSelected ? 'AVAILABLE' : 'SELECTED',
-                timestamp: Date.now(),
-                roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
-                scheduleId: showtimeId ? Number(showtimeId) : undefined,
-              }),
-            });
-          },
-          onStompError: frame => {
-            console.error('STOMP error:', frame.headers['message']);
-          }
+      if (user && socket && socket.connected) {
+        socket.publish({
+          destination: '/app/send',
+          body: JSON.stringify({
+            seatId: seat.id,
+            userId: user.id,
+            status: isSelected ? 'AVAILABLE' : 'SELECTED',
+            timestamp: Date.now(),
+            roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
+            scheduleId: showtimeId ? Number(showtimeId) : undefined,
+          }),
         });
-        setSocket(client);
-        client.activate();
       }
       return updatedSeats;
     });
@@ -544,10 +523,6 @@ const SeatSelectionPage: React.FC = () => {
       setLoading(false);
     }
   };
-
-  // For popover
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const [popoverContent, setPopoverContent] = useState<string>('');
 
   const ComboModal = (
     <Dialog
