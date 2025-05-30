@@ -23,7 +23,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         scheduler.setThreadNamePrefix("ws-heartbeat-");
         scheduler.initialize();
 
-        config.enableSimpleBroker("/topic", "/queue")
+        config.enableSimpleBroker("/topic", "/queue","/topic/seats","/topic/booking")
                 .setTaskScheduler(scheduler)
                 .setHeartbeatValue(new long[]{10000, 10000});
 
