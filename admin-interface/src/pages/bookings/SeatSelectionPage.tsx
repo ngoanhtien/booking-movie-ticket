@@ -359,6 +359,18 @@ const SeatSelectionPage: React.FC = () => {
     ) {
       return;
     }
+
+    // Kiểm tra socket trước khi thực hiện
+    if (!socket) {
+      toast.error('Không thể kết nối tới server. Vui lòng thử lại sau!');
+      return;
+    }
+
+    if (!socket.connected) {
+      toast.error('Đang kết nối tới server. Vui lòng thử lại sau!');
+      return;
+    }
+
     // Sử dụng mySelectedSeatIds thay cho selectedSeats
     setMySelectedSeatIds(prev => {
       const isSelected = prev.includes(seat.id);
@@ -368,24 +380,27 @@ const SeatSelectionPage: React.FC = () => {
       } else {
         updatedSeats = [...prev, seat.id];
       }
-      // log debug
-      console.log('socket check connect', socket?.connected);
-      console.log('socket publish', socket?.publish);
-      
-      // Always create a new socket and client, set it in context, and send after connect
-      if (user && socket && socket.connected) {
+
+      try {
+        // Publish message khi đã chắc chắn socket đã kết nối
         socket.publish({
           destination: '/app/send',
           body: JSON.stringify({
             seatId: seat.id,
-            userId: user.id,
+            userId: user?.id,
             status: isSelected ? 'AVAILABLE' : 'SELECTED',
             timestamp: Date.now(),
             roomId: typeof showtimeInfo?.roomId === 'number' ? Number(showtimeInfo.roomId) : undefined,
             scheduleId: showtimeId ? Number(showtimeId) : undefined,
           }),
         });
+      } catch (error) {
+        console.error('Error publishing message:', error);
+        toast.error('Không thể gửi thông tin chọn ghế. Vui lòng thử lại!');
+        // Rollback selection if publish fails
+        return prev;
       }
+
       return updatedSeats;
     });
   };
