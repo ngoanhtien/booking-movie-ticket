@@ -10,4 +10,6 @@ public interface CacheSeatService {
     Map<String, Object> get(String key);
 
     void clearAll();
+
+    Map<String, Map<String, Object>> getAll();
 }

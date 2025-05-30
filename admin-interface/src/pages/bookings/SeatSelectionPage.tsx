@@ -252,49 +252,16 @@ const SeatSelectionPage: React.FC = () => {
 
     // KHÔNG CẦN selectedSeats nữa, chỉ cần khôi phục mySelectedSeatIds nếu muốn giữ trạng thái chọn ghế của user
     const savedMySeats = JSON.parse(localStorage.getItem('mySelectedSeatIds') || '[]');
-    const savedTimer = parseInt(localStorage.getItem('seatTimer') || '600', 10);
-    const savedActive = localStorage.getItem('seatTimerActive') === '1';
     if (savedMySeats.length > 0) {
       setMySelectedSeatIds(savedMySeats);
-      setTimer(savedTimer);
-      setTimerActive(savedActive);
     }
   }, []);
 
-  // Save mySelectedSeatIds, timer, and selectedCombos to localStorage on change
+  // Save mySelectedSeatIds and selectedCombos to localStorage on change (remove timer persistence)
   useEffect(() => {
     localStorage.setItem('mySelectedSeatIds', JSON.stringify(mySelectedSeatIds));
-    localStorage.setItem('seatTimer', timer.toString());
-    localStorage.setItem('seatTimerActive', timerActive ? '1' : '0');
     localStorage.setItem('selectedCombos', JSON.stringify(selectedCombos));
-  }, [mySelectedSeatIds, timer, timerActive, selectedCombos]);
-
-  // Start timer when first seat is selected, reset if all seats are cleared
-  useEffect(() => {
-    if (mySelectedSeatIds.length > 0 && !timerActive) {
-      setTimerActive(true);
-    }
-    if (mySelectedSeatIds.length === 0 && timerActive) {
-      setTimerActive(false);
-      setTimer(600);
-    }
-  }, [mySelectedSeatIds, timerActive]);
-
-  // Countdown effect
-  useEffect(() => {
-    if (!timerActive) return;
-    if (timer === 0) {
-      setSelectedSeats([]);
-      setTimerActive(false);
-      setTimer(600);
-      toast.error('Hết thời gian giữ ghế. Vui lòng chọn lại!');
-      return;
-    }
-    const interval = setInterval(() => {
-      setTimer((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [timerActive, timer]);
+  }, [mySelectedSeatIds, selectedCombos]);
 
   // Fetch food toppings when combo modal opens
   useEffect(() => {
@@ -420,6 +387,7 @@ const SeatSelectionPage: React.FC = () => {
           webSocketFactory: () => sock,
           reconnectDelay: 5000,
           onConnect: () => {
+            console.log('reconnect send socket')
             client.publish({
               destination: '/app/send',
               body: JSON.stringify({
@@ -553,7 +521,8 @@ const SeatSelectionPage: React.FC = () => {
       }).filter(label => label !== "");
 
       if (movieId) {
-        navigate(`/booking-confirmation/${showtimeId}?html=${encodeURIComponent(paymentRes?.data?.result?.htmlCode)}`, {
+        console.log('navigate to booking confirmation', paymentRes?.data?.result);
+        navigate(`/booking-confirmation/${showtimeId}?bookingId=${bookingRes?.data?.result?.bookingId}&html=${encodeURIComponent(paymentRes?.data?.result?.htmlCode)}`, {
           state: {
             selectedSeats: seatLabels,
             totalPrice: total,
@@ -814,13 +783,11 @@ const SeatSelectionPage: React.FC = () => {
                 </Box>
                 
                 {/* Timer */}
-                {timerActive && (
                   <Box sx={{ mb: 2, textAlign: 'center' }}>
-                    <Typography color="error" fontWeight="bold">
-                      Thời gian giữ ghế: {Math.floor(timer / 60).toString().padStart(2, '0')}:{(timer % 60).toString().padStart(2, '0')}
+                    <Typography color="warning.main" fontWeight="bold" sx={{ mt: 1 }}>
+                      Bạn chỉ được đặt vé trong vòng 10 phút kể từ khi chọn ghế
                     </Typography>
                   </Box>
-                )}
                 
                 {/* Seat Layout */}
                 <Box sx={{ display: 'flex', justifyContent: 'center', mb: 4, overflowX: 'auto' }}>

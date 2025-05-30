@@ -33,22 +33,38 @@ const App: React.FC = () => {
   const [stompClient, setStompClient] = useState<Client | null>(null);
 
   useEffect(() => {
-    const socket = new SockJS('http://localhost:8080/api/v1/websocket');
-    const client = new Client({
-      webSocketFactory: () => socket,
-      reconnectDelay: 5000,
-      onConnect: () => {
-        console.log('STOMP connected');
-      },
-      onStompError: frame => {
-        console.error('STOMP error:', frame.headers['message']);
+    let client: Client | null = null;
+    let interval: NodeJS.Timeout;
+
+    const connectSocket = () => {
+      const socket = new SockJS('http://localhost:8080/api/v1/websocket');
+      client = new Client({
+        webSocketFactory: () => socket,
+        reconnectDelay: 5000,
+        onConnect: () => {
+          console.log('STOMP connected');
+        },
+        onStompError: frame => {
+          console.error('STOMP error:', frame.headers['message']);
+        }
+      });
+      setStompClient(client);
+      client.activate();
+    };
+
+    connectSocket();
+    interval = setInterval(() => {
+      if (client) {
+        client.deactivate();
       }
-    });
-    setStompClient(client);
-    client.activate();
+      connectSocket();
+    }, 60 * 1000); // 1 phút
 
     return () => {
-      client.deactivate();
+      if (client) {
+        client.deactivate();
+      }
+      clearInterval(interval);
     };
   }, []);
 
