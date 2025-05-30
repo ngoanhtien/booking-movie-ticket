@@ -1,4 +1,4 @@
-import React, { createContext, useEffect, useState } from 'react';
+import React, { createContext, useEffect, useRef, useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { ThemeProvider } from '@mui/material/styles';
@@ -31,44 +31,71 @@ export const SocketContext = createContext<{
 
 const App: React.FC = () => {
   const [stompClient, setStompClient] = useState<Client | null>(null);
+  const clientRef = useRef<Client | null>(null);
+  const reconnectTimeout = useRef<NodeJS.Timeout | null>(null);
+  const [count, setCount] = useState(0);
+
+  const connectSocket = React.useCallback(() => {
+    if (clientRef.current && clientRef.current.connected) {
+      // Đã kết nối, không cần reconnect
+      return;
+    }
+    if (clientRef.current) {
+      clientRef.current.deactivate();
+    }
+    console.log('Đang thực hiện kết nối lại socket...');
+    const socket = new SockJS('http://localhost:8080/api/v1/websocket');
+    clientRef.current = new Client({
+      webSocketFactory: () => socket,
+      reconnectDelay: 0, // Tắt auto-reconnect của stompjs, tự mình quản lý
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      onConnect: () => {
+        console.log('STOMP connected');
+        if (reconnectTimeout.current) {
+          clearTimeout(reconnectTimeout.current);
+          reconnectTimeout.current = null;
+        }
+      },
+      onStompError: frame => {
+        console.error('STOMP error:', frame.headers['message']);
+      },
+      onDisconnect: () => {
+        console.log('STOMP disconnected, reconnecting...');
+        if (!reconnectTimeout.current) {
+          reconnectTimeout.current = setTimeout(connectSocket, 1000);
+        }
+      }
+    });
+    setStompClient(clientRef.current);
+    clientRef.current.activate();
+    // Nếu sau 1s vẫn chưa connect, thử lại
+    if (!reconnectTimeout.current) {
+      reconnectTimeout.current = setTimeout(connectSocket, 1000);
+    }
+  }, []);
 
   useEffect(() => {
-    let client: Client | null = null;
-    let interval: NodeJS.Timeout;
-
-    const connectSocket = () => {
-      const socket = new SockJS('http://localhost:8080/api/v1/websocket');
-      client = new Client({
-        webSocketFactory: () => socket,
-        reconnectDelay: 5000,
-        heartbeatIncoming: 10000, // server sẽ gửi ping mỗi 10s
-        heartbeatOutgoing: 10000, // client sẽ gửi ping mỗi 10s
-        onConnect: () => {
-          console.log('STOMP connected');
-        },
-        onStompError: frame => {
-          console.error('STOMP error:', frame.headers['message']);
-        }
-      });
-      setStompClient(client);
-      client.activate();
-    };
-
     connectSocket();
-    interval = setInterval(() => {
-      if (client) {
-        client.deactivate();
-      }
-      connectSocket();
-    }, 15000); // 1 phút
-
     return () => {
-      if (client) {
-        client.deactivate();
-      }
-      clearInterval(interval);
+      if (clientRef.current) clientRef.current.deactivate();
+      if (reconnectTimeout.current) clearTimeout(reconnectTimeout.current);
     };
+  }, [connectSocket]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCount(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    console.log('count', count);
+    if(count) {
+      connectSocket();
+    }
+  }, [count]);
 
   return (
     <Provider store={store}>

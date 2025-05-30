@@ -282,21 +282,19 @@ const SeatSelectionPage: React.FC = () => {
         });
     }
   }, [comboModalOpen]);
+  
 
   // Listen to /topic/seats socket event and log data
   useEffect(() => {
-    console.log('socket get', socket?.connected);
     if (!socket) {
       console.log('Socket is not defined');
-      return;
     }
-    if (!socket.connected) {
+    if (!socket?.connected) {
       console.log('Socket is not connected');
-      return;
     }
 
     // Subscribe to the topic
-    const subscription = socket.subscribe('/topic/seats', (message) => {
+    const subscription = socket?.subscribe('/topic/seats', (message) => {
       try {
         const data = JSON.parse(message.body);
         console.log('data on /topic/seats', data);
