@@ -24,7 +24,7 @@ import DialogActions from '@mui/material/DialogActions';
 import IconButton from '@mui/material/IconButton';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { SocketContext } from '../../App';
+import { useSocket } from '../../hooks/useSocket';
 import { bookingService } from '../../services/bookingService';
 import Popover from '@mui/material/Popover';
 import { Client } from '@stomp/stompjs';
@@ -142,7 +142,7 @@ const SeatSelectionPage: React.FC = () => {
   const [showtimeInfo, setShowtimeInfo] = useState<ShowtimeInfo | null>(null);
   const [comboModalOpen, setComboModalOpen] = useState(false);
   const [selectedCombos, setSelectedCombos] = useState<{ [id: string]: number }>({});
-  const [timer, setTimer] = useState<number>(600); // 10 minutes in seconds
+  const [timer, setTimer] = useState(600); // 10 phút = 600 giây
   const [timerActive, setTimerActive] = useState(false);
   const [foodToppings, setFoodToppings] = useState<any[]>([]);
   const [foodToppingLoading, setFoodToppingLoading] = useState(false);
@@ -158,7 +158,8 @@ const SeatSelectionPage: React.FC = () => {
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
-  const { socket, setSocket } = useContext(SocketContext);
+  // Lấy socket và trạng thái kết nối từ custom hook
+  const { socket, connected } = useSocket();
 
   // Handle back button click
   const handleBack = () => {
@@ -289,65 +290,66 @@ const SeatSelectionPage: React.FC = () => {
     if (!socket) {
       console.log('Socket is not defined');
     }
-    if (!socket?.connected) {
+    if (!connected) {
       console.log('Socket is not connected');
     }
-
     // Subscribe to the topic
-    const subscription = socket?.subscribe('/topic/seats', (message) => {
-      try {
-        const data = JSON.parse(message.body);
-        console.log('data on /topic/seats', data);
-        // Update the seat in seatLayout in real time
-        console.log('seatLayout', seatLayout);
-        setSeatLayout(prevLayout =>
-          prevLayout.map(row =>
-            row.map(seat =>
-              seat.id === data.seatId
-                ? {
-                    ...seat,
-                    status: data.status,
-                    userId: data.userId,
-                  }
-                : seat
+    let subscription: any;
+    if (socket && connected) {
+      subscription = socket.subscribe('/topic/seats', (message: any) => {
+        try {
+          const data = JSON.parse(message.body);
+          console.log('data on /topic/seats', data);
+          // Update the seat in seatLayout in real time
+          console.log('seatLayout', seatLayout);
+          setSeatLayout((prevLayout: Seat[][]) =>
+            prevLayout.map(row =>
+              row.map(seat =>
+                seat.id === data.seatId
+                  ? {
+                      ...seat,
+                      status: data.status,
+                      userId: data.userId,
+                    }
+                  : seat
+              )
             )
-          )
-        );
-        // Update selectedSeatIds and mySelectedSeatIds arrays
-        setSelectedSeatIds(prev => {
-          if (data.status === 'SELECTED') {
-            if (!prev.includes(data.seatId)) {
-              return [...prev, data.seatId];
+          );
+          // Update selectedSeatIds and mySelectedSeatIds arrays
+          setSelectedSeatIds((prev: string[]) => {
+            if (data.status === 'SELECTED') {
+              if (!prev.includes(data.seatId)) {
+                return [...prev, data.seatId];
+              }
+              return prev;
+            } else if (data.status === 'AVAILABLE') {
+              return prev.filter((id: string) => id !== data.seatId);
             }
             return prev;
-          } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId);
-          }
-          return prev;
-        });
-        setMySelectedSeatIds(prev => {
-          if (data.status === 'SELECTED' && user && data.userId && data.userId.toString() === user.id.toString()) {
-            if (!prev.includes(data.seatId)) {
-              return [...prev, data.seatId];
+          });
+          setMySelectedSeatIds((prev: string[]) => {
+            if (data.status === 'SELECTED' && user && data.userId && data.userId.toString() === user.id.toString()) {
+              if (!prev.includes(data.seatId)) {
+                return [...prev, data.seatId];
+              }
+              return prev;
+            } else if (data.status === 'AVAILABLE') {
+              return prev.filter((id: string) => id !== data.seatId);
             }
             return prev;
-          } else if (data.status === 'AVAILABLE') {
-            return prev.filter(id => id !== data.seatId);
-          }
-          return prev;
-        });
-      } catch (err) {
-        console.error('Error parsing /topic/seats message:', err, message.body);
-      }
-    });
-
+          });
+        } catch (err) {
+          console.error('Error parsing /topic/seats message:', err, message.body);
+        }
+      });
+    }
     // Cleanup on unmount
     return () => {
       if (subscription && typeof subscription.unsubscribe === 'function') {
         subscription.unsubscribe();
       }
     };
-  }, [socket, user, seatLayout]);
+  }, [socket, connected, user, seatLayout, setMySelectedSeatIds]);
 
   // Handle seat selection
   const handleSeatSelection = (seat: Seat) => {
@@ -366,7 +368,7 @@ const SeatSelectionPage: React.FC = () => {
       return;
     }
 
-    if (!socket.connected) {
+    if (!connected) {
       toast.error('Đang kết nối tới server. Vui lòng thử lại sau!');
       return;
     }
@@ -713,6 +715,17 @@ const SeatSelectionPage: React.FC = () => {
     </Dialog>
   );
 
+  // Timer countdown 10 phút
+  useEffect(() => {
+    if (timer <= 0) {
+      navigate(-1); // Hết giờ thì back router
+      return;
+    }
+    const interval = setInterval(() => {
+      setTimer(prev => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timer, navigate]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -773,11 +786,11 @@ const SeatSelectionPage: React.FC = () => {
                 </Box>
                 
                 {/* Timer */}
-                  <Box sx={{ mb: 2, textAlign: 'center' }}>
-                    <Typography color="warning.main" fontWeight="bold" sx={{ mt: 1 }}>
-                      Bạn chỉ được đặt vé trong vòng 10 phút kể từ khi chọn ghế
-                    </Typography>
-                  </Box>
+                <Box sx={{ mb: 2, textAlign: 'center' }}>
+                  <Typography color="warning.main" fontWeight="bold" sx={{ mt: 1 }}>
+                    Thời gian giữ ghế: {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')} phút
+                  </Typography>
+                </Box>
                 
                 {/* Seat Layout */}
                 <Box sx={{ display: 'flex', justifyContent: 'center', mb: 4, overflowX: 'auto' }}>
