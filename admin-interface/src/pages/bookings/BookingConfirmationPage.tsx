@@ -21,7 +21,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import axiosInstance from "../../utils/axios";
-import { SocketContext } from '../../App';
+import { useSocket } from '../../hooks/useSocket';
 
 interface RootState {
   auth: {
@@ -74,7 +74,7 @@ const BookingConfirmationPage: React.FC = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { t } = useTranslation();
-  const { socket, setSocket } = useContext(SocketContext);
+  const { socket, connected } = useSocket();
 
   // Get html from query string if present
   const searchParams = new URLSearchParams(location.search);
@@ -103,10 +103,9 @@ const BookingConfirmationPage: React.FC = () => {
 
   // Listen to /topic/booking for payment success
   useEffect(() => {
-    if (!socket || !socket.connected || bookingComplete) return;
+    if (!socket || !connected || bookingComplete) return;
     const subscription = socket.subscribe('/topic/booking', (message: any) => {
       try {
-        // You can parse and check message.body if needed
         setBookingComplete(true);
         toast.success('Thanh toán thành công!');
       } catch (err) {
@@ -118,7 +117,7 @@ const BookingConfirmationPage: React.FC = () => {
         subscription.unsubscribe();
       }
     };
-  }, [socket, bookingComplete]);
+  }, [socket, connected, bookingComplete]);
 
   // Fetch payment info if paymentId is present
   useEffect(() => {
