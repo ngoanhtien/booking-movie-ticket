@@ -41,6 +41,8 @@ const App: React.FC = () => {
       client = new Client({
         webSocketFactory: () => socket,
         reconnectDelay: 5000,
+        heartbeatIncoming: 10000, // server sẽ gửi ping mỗi 10s
+        heartbeatOutgoing: 10000, // client sẽ gửi ping mỗi 10s
         onConnect: () => {
           console.log('STOMP connected');
         },
@@ -58,7 +60,7 @@ const App: React.FC = () => {
         client.deactivate();
       }
       connectSocket();
-    }, 60 * 1000); // 1 phút
+    }, 15000); // 1 phút
 
     return () => {
       if (client) {
