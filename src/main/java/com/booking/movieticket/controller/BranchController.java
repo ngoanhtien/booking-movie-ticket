@@ -51,11 +51,10 @@ public class BranchController {
                 .body(new ApiResponse<>("Branch details fetched successfully.", branchService.getBranchById(id)));
     }
 
-    @PostMapping("")
-    public ResponseEntity<ApiResponse<BranchCreatedResponse>> createBranch(@Valid @RequestPart("branch") BranchForCreateRequest branchRequest,
-                                                                           @RequestPart(value = "imageUrl", required = false) MultipartFile imageUrl,
+    @PostMapping
+    public ResponseEntity<ApiResponse<BranchCreatedResponse>> createBranch(@ModelAttribute @Valid BranchForCreateRequest branchRequest,
                                                                            BindingResult bindingResult) throws MethodArgumentNotValidException {
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("Branch created successfully.", branchService.createBranch(branchRequest, imageUrl, bindingResult)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("Branch created successfully.", branchService.createBranch(branchRequest, bindingResult)));
     }
 
     @PutMapping

@@ -19,7 +19,7 @@ public interface BranchService {
 
     Page<BranchResponse> getAllBranch(BranchCriteria branchCriteria, Pageable pageable);
 
-    BranchCreatedResponse createBranch(BranchForCreateRequest branchRequest, MultipartFile imageUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    BranchCreatedResponse createBranch(BranchForCreateRequest branchRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void updateBranch(BranchForUpdateRequest branchRequest, MultipartFile imageUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
 

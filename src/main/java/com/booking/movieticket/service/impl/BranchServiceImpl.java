@@ -57,15 +57,15 @@ public class BranchServiceImpl implements BranchService {
 
     @Override
     @Transactional
-    public BranchCreatedResponse createBranch(BranchForCreateRequest branchRequest, MultipartFile imageUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(imageUrl, bindingResult);
+    public BranchCreatedResponse createBranch(BranchForCreateRequest branchRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(branchRequest.getImageFile(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
 
         try {
             Branch branch = branchMapper.convertRequestToBranch(branchRequest);
-            processAndSetImages(branch, imageUrl);
+            processAndSetImages(branch, branchRequest.getImageFile());
             branch.setIsDeleted(false);
             branch.setRating(0);
             return branchMapper.convertEntityToBranchCreatedResponse(branchRepository.save(branch));

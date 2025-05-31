@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 @Data
 @NoArgsConstructor
@@ -29,4 +30,6 @@ public class BranchForCreateRequest {
 
     @NotNull(message = "Cinema ID must not be blank.")
     private Long cinemaId;
+
+    private MultipartFile imageFile;
 }
