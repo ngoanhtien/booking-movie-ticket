@@ -52,14 +52,14 @@ public class CinemaServiceImpl implements CinemaService {
     }
 
     @Override
-    public CinemaCreatedResponse createCinema(CinemaForCreateRequest cinemaRequest, MultipartFile logoUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(logoUrl, bindingResult);
+    public CinemaCreatedResponse createCinema(CinemaForCreateRequest cinemaRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(cinemaRequest.getLogoFile(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
         try {
             Cinema cinema = cinemaMapper.convertRequestToCinema(cinemaRequest);
-            processAndSetImages(cinema, logoUrl);
+            processAndSetImages(cinema, cinemaRequest.getLogoFile());
             cinema.setIsDeleted(false);
             return cinemaMapper.convertEntityToCinemaCreatedResponse(cinemaRepository.save(cinema));
         } catch (IOException e) {

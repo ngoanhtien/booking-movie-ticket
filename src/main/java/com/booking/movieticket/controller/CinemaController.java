@@ -53,10 +53,9 @@ public class CinemaController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CinemaCreatedResponse>> createCinema(@Valid @RequestPart("cinema") CinemaForCreateRequest cinemaRequest,
-                                                                           @RequestPart(value = "logoUrl", required = false) MultipartFile logoUrl,
+    public ResponseEntity<ApiResponse<CinemaCreatedResponse>> createCinema(@ModelAttribute @Valid CinemaForCreateRequest cinemaRequest,
                                                                            BindingResult bindingResult) throws MethodArgumentNotValidException {
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("Cinema created successfully.", cinemaService.createCinema(cinemaRequest, logoUrl, bindingResult)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("Cinema created successfully.", cinemaService.createCinema(cinemaRequest, bindingResult)));
     }
 
     @PutMapping
