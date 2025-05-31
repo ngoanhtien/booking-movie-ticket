@@ -19,11 +19,12 @@ public abstract class UserMapper {
     @Autowired
     PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    @Mapping(target = "signupDevice", expression = "java(SignupDevice.valueOf(request.getSignupDevice().toUpperCase()))")
+    @Mapping(target = "signupDevice", expression = "java(SignupDevice.valueOf(String.valueOf(request.getSignupDevice())))")
     @Mapping(target = "role", expression = "java(mapRoleId(request.getRoleId()))")
     @Mapping(target = "isConfirmed", constant = "true")
     @Mapping(target = "isDeleted", constant = "false")
     @Mapping(target = "password", expression = "java(passwordEncoder.encode(request.getPassword()))")
+    @Mapping(target = "avatarUrl", ignore = true)
     public abstract User convertRequestToUser(UserForCreateRequest request);
 
     public abstract void updateUserFromRequest(UserForUpdateRequest request, @MappingTarget User user);

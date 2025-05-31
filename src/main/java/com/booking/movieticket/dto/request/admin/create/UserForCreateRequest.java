@@ -1,10 +1,12 @@
 package com.booking.movieticket.dto.request.admin.create;
 
 import com.booking.movieticket.entity.enums.MembershipLevel;
+import com.booking.movieticket.entity.enums.SignupDevice;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 
@@ -33,9 +35,11 @@ public class UserForCreateRequest {
     @Pattern(regexp = "^\\+?[0-9. ()-]{7,25}$", message = "Invalid phone number format.")
     private String phone;
 
-    private String signupDevice;
+    private SignupDevice signupDevice;
 
     private MembershipLevel membershipLevel;
 
     private Long roleId;
+
+    private MultipartFile avatarUrl;
 }

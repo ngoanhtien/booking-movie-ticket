@@ -17,7 +17,7 @@ public interface UserService {
 
     UserResponse getUserById(Long id);
 
-    UserCreatedResponse createUser(UserForCreateRequest userRequest, MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    UserCreatedResponse createUser(UserForCreateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void updateUser(UserForUpdateRequest userRequest, MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
 

@@ -61,8 +61,8 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UserCreatedResponse>> createUser(@RequestPart("user") @Valid UserForCreateRequest userRequest, @RequestPart(value = "avatarUrl", required = false) MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("User created successfully.", userService.createUser(userRequest, avatarUrl, bindingResult)));
+    public ResponseEntity<ApiResponse<UserCreatedResponse>> createUser(@ModelAttribute @Valid UserForCreateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>("User created successfully.", userService.createUser(userRequest, bindingResult)));
     }
 
     @PutMapping

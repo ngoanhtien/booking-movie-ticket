@@ -59,8 +59,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserCreatedResponse createUser(UserForCreateRequest userRequest, MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(avatarUrl, bindingResult);
+    public UserCreatedResponse createUser(UserForCreateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(userRequest.getAvatarUrl(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
@@ -75,7 +75,7 @@ public class UserServiceImpl implements UserService {
         }
         try {
             User user = userMapper.convertRequestToUser(userRequest);
-            processAndSetImages(user, avatarUrl);
+            processAndSetImages(user, userRequest.getAvatarUrl());
             user.setIsDeleted(false);
             return userMapper.convertEntityToUserCreatedResponse(userRepository.save(user));
         } catch (IOException e) {

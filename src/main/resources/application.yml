@@ -56,9 +56,9 @@ spring:
       timeout: 10m
 
 cloudinary:
-  cloud_name: your-cloud-name
-  api_key: your-api-key
-  api_secret: your-api-secret
+  cloud_name: dctuht61y
+  api_key: 483854275435495
+  api_secret: d1JcsDOQpQBEHRJuTnvY1Y_79Zs
   secure: true
 
 # Added SePay config at root level
