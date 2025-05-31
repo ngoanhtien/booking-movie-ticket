@@ -23,7 +23,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -40,7 +39,7 @@ public class BranchController {
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<Page<BranchResponse>>> getAllBranch(BranchCriteria branchCriteria,
-                                                                                    @PageableDefault(size = 20, sort = "cinemaId", direction = Sort.Direction.DESC) Pageable pageable) {
+                                                                          @PageableDefault(size = 20, sort = "cinemaId", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse<>("Branches fetched successfully.", branchService.getAllBranch(branchCriteria, pageable)));
     }
@@ -58,10 +57,9 @@ public class BranchController {
     }
 
     @PutMapping
-    public ResponseEntity<ApiResponse<String>> updateBranch(@Valid @RequestPart("branch") BranchForUpdateRequest branchRequest,
-                                                            @RequestPart(value = "imageUrl", required = false) MultipartFile imageUrl,
+    public ResponseEntity<ApiResponse<String>> updateBranch(@ModelAttribute @Valid BranchForUpdateRequest branchRequest,
                                                             BindingResult bindingResult) throws MethodArgumentNotValidException {
-        branchService.updateBranch(branchRequest, imageUrl, bindingResult);
+        branchService.updateBranch(branchRequest, bindingResult);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new ApiResponse<>("Branch updated successfully."));
     }

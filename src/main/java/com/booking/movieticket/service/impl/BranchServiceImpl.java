@@ -77,8 +77,8 @@ public class BranchServiceImpl implements BranchService {
 
     @Override
     @Transactional
-    public void updateBranch(BranchForUpdateRequest branchRequest, MultipartFile imageUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(imageUrl, bindingResult);
+    public void updateBranch(BranchForUpdateRequest branchRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(branchRequest.getImageFile(), branchRequest.getImageUrl(), bindingResult);
 
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
@@ -96,7 +96,7 @@ public class BranchServiceImpl implements BranchService {
             }
             Branch branch = branchRepository.findById(branchRequest.getId()).orElseThrow(() -> new AppException(ErrorCode.BRANCH_NOT_FOUND));
             branchMapper.updateBranchFromRequest(branchRequest, branch);
-            processAndSetImages(branch, imageUrl);
+            processAndSetImages(branch, branchRequest.getImageFile(), branchRequest.getImageUrl());
             branchRepository.save(branch);
 
         } catch (IOException e) {
@@ -128,6 +128,21 @@ public class BranchServiceImpl implements BranchService {
     private void processAndSetImages(Branch branch, MultipartFile imageUrl) throws IOException {
         if (imageUrl != null && !imageUrl.isEmpty()) {
             branch.setImageUrl(imageUploadService.uploadImage(imageUrl));
+        }
+    }
+
+    private void validateImages(MultipartFile imageFile, String imageUrlStr, BindingResult bindingResult) {
+        if ((imageFile == null || imageFile.isEmpty()) && (imageUrlStr == null || imageUrlStr.isBlank())) {
+            bindingResult.rejectValue("imageFile", "branch.image.required", "Branch image is required");
+        }
+    }
+
+    private void processAndSetImages(Branch branch, MultipartFile imageFile, String imageUrlStr) throws IOException {
+        if (imageFile != null && !imageFile.isEmpty()) {
+            String uploadedUrl = imageUploadService.uploadImage(imageFile);
+            branch.setImageUrl(uploadedUrl);
+        } else if (imageUrlStr != null && !imageUrlStr.isBlank()) {
+            branch.setImageUrl(imageUrlStr);
         }
     }
 

@@ -24,6 +24,7 @@ public abstract class BranchMapper {
     @Mapping(target = "cinema", expression = "java(getCinemaFromId(request.getCinemaId()))")
     public abstract Branch convertRequestToBranch(BranchForCreateRequest request);
 
+    @Mapping(target = "imageUrl", ignore = true)
     public abstract void updateBranchFromRequest(BranchForUpdateRequest request, @MappingTarget Branch branch);
 
     @Mapping(source = "cinema.id", target = "cinemaId")

@@ -9,7 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -21,7 +20,7 @@ public interface BranchService {
 
     BranchCreatedResponse createBranch(BranchForCreateRequest branchRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
-    void updateBranch(BranchForUpdateRequest branchRequest, MultipartFile imageUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    void updateBranch(BranchForUpdateRequest branchRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void activateBranch(Long id);
 
