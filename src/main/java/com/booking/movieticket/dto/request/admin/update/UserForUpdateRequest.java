@@ -29,5 +29,7 @@ public class UserForUpdateRequest {
 
     private MembershipLevel membershipLevel;
 
-    private MultipartFile avatarUrl;
+    private MultipartFile avatarFile;
+
+    private String avatarUrl;
 }

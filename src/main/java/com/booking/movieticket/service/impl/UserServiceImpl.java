@@ -86,7 +86,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void updateUser(UserForUpdateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(userRequest.getAvatarUrl(), bindingResult);
+        validateAvatar(userRequest.getAvatarFile(), userRequest.getAvatarUrl(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
@@ -99,7 +99,7 @@ public class UserServiceImpl implements UserService {
             }
             User user = userRepository.findById(userRequest.getId()).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
             userMapper.updateUserFromRequest(userRequest, user);
-            processAndSetImages(user, userRequest.getAvatarUrl());
+            processAndSetAvatar(user, userRequest.getAvatarFile(), userRequest.getAvatarUrl());
             userRepository.save(user);
         } catch (IOException e) {
             throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);
@@ -144,9 +144,24 @@ public class UserServiceImpl implements UserService {
         }
     }
 
+    private void validateAvatar(MultipartFile avatarFile, String avatarUrl, BindingResult bindingResult) {
+        if ((avatarFile == null || avatarFile.isEmpty()) && (avatarUrl == null || avatarUrl.isBlank())) {
+            bindingResult.rejectValue("avatarFile", "user.avatar.required", "Avatar image is required");
+        }
+    }
+
     private void processAndSetImages(User user, MultipartFile avatarUrl) throws IOException {
         if (avatarUrl != null && !avatarUrl.isEmpty()) {
             user.setAvatarUrl(imageUploadService.uploadImage(avatarUrl));
+        }
+    }
+
+    private void processAndSetAvatar(User user, MultipartFile avatarFile, String currentAvatarUrl) throws IOException {
+        if (avatarFile != null && !avatarFile.isEmpty()) {
+            String uploadedUrl = imageUploadService.uploadImage(avatarFile);
+            user.setAvatarUrl(uploadedUrl);
+        } else if (currentAvatarUrl != null && !currentAvatarUrl.isBlank()) {
+            user.setAvatarUrl(currentAvatarUrl);
         }
     }
 
