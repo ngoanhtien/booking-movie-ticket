@@ -22,4 +22,5 @@ public class UserResponse extends BaseResponse {
     private String signupDevice;
     private MembershipLevel membershipLevel;
     private String roleName;
+    private String avatarUrl;
 }
