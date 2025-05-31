@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 @Data
 @NoArgsConstructor
@@ -28,4 +29,8 @@ public class CinemaForUpdateRequest {
     @NotBlank(message = "Cinema address must not be blank.")
     @Size(min = 10, max = 500, message = "Address must be between 10 and 500 characters.")
     private String address;
+
+    private MultipartFile logoFile;
+
+    private String logoUrl;
 }

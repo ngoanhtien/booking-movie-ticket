@@ -21,7 +21,7 @@ public interface CinemaService {
 
     CinemaCreatedResponse createCinema(CinemaForCreateRequest cinemaRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
-    void updateCinema(CinemaForUpdateRequest cinemaRequest, MultipartFile logoUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    void updateCinema(CinemaForUpdateRequest cinemaRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void activateCinema(Long id);
 

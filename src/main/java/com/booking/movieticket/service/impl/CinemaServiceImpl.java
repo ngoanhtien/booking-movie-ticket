@@ -68,8 +68,8 @@ public class CinemaServiceImpl implements CinemaService {
     }
 
     @Override
-    public void updateCinema(CinemaForUpdateRequest cinemaRequest, MultipartFile logoUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(logoUrl, bindingResult);
+    public void updateCinema(CinemaForUpdateRequest cinemaRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateLogo(cinemaRequest.getLogoFile(), cinemaRequest.getLogoUrl(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
@@ -80,7 +80,7 @@ public class CinemaServiceImpl implements CinemaService {
             Cinema cinema = cinemaRepository.findById(cinemaRequest.getId())
                     .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND));
             cinemaMapper.updateCinemaFromRequest(cinemaRequest, cinema);
-            processAndSetImages(cinema, logoUrl);
+            processAndSetLogo(cinema, cinemaRequest.getLogoFile(), cinemaRequest.getLogoUrl());
             cinemaRepository.save(cinema);
         } catch (IOException e) {
             throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);
@@ -108,9 +108,24 @@ public class CinemaServiceImpl implements CinemaService {
         }
     }
 
+    private void validateLogo(MultipartFile logoFile, String logoUrl, BindingResult bindingResult) {
+        if ((logoFile == null || logoFile.isEmpty()) && (logoUrl == null || logoUrl.isBlank())) {
+            bindingResult.rejectValue("logoFile", "cinema.logo.required", "Logo image is required");
+        }
+    }
+
     private void processAndSetImages(Cinema cinema, MultipartFile logoUrl) throws IOException {
         if (logoUrl != null && !logoUrl.isEmpty()) {
             cinema.setLogoUrl(imageUploadService.uploadImage(logoUrl));
+        }
+    }
+
+    private void processAndSetLogo(Cinema cinema, MultipartFile logoFile, String currentLogoUrl) throws IOException {
+        if (logoFile != null && !logoFile.isEmpty()) {
+            String uploadedUrl = imageUploadService.uploadImage(logoFile);
+            cinema.setLogoUrl(uploadedUrl);
+        } else if (currentLogoUrl != null && !currentLogoUrl.isBlank()) {
+            cinema.setLogoUrl(currentLogoUrl);
         }
     }
 

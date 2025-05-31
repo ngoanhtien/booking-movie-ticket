@@ -24,7 +24,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -59,10 +58,9 @@ public class CinemaController {
     }
 
     @PutMapping
-    public ResponseEntity<ApiResponse<String>> updateCinema(@Valid @RequestPart("cinema") CinemaForUpdateRequest cinemaRequest,
-                                                            @RequestPart(value = "logoUrl", required = false) MultipartFile logoUrl,
+    public ResponseEntity<ApiResponse<String>> updateCinema(@ModelAttribute @Valid CinemaForUpdateRequest cinemaRequest,
                                                             BindingResult bindingResult) throws MethodArgumentNotValidException {
-        cinemaService.updateCinema(cinemaRequest, logoUrl, bindingResult);
+        cinemaService.updateCinema(cinemaRequest, bindingResult);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new ApiResponse<>("Cinema updated successfully."));
     }
