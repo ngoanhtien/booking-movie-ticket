@@ -55,7 +55,7 @@ const UserManagement: React.FC = () => {
         paginationModel.page,
         paginationModel.pageSize
       );
-      setUsers(response.data.content);
+      setUsers(response.result.content);
     } catch (err) {
       setError(t('common.error.fetching'));
     } finally {
@@ -121,14 +121,13 @@ const UserManagement: React.FC = () => {
       ),
     },
     {
-      field: 'status',
-      headerName: t('common.status'),
-      width: 130,
+      field: 'userStatus',
+      headerName: 'Trạng thái người dùng',
+      width: 160,
+      valueGetter: (params) => params.row.isDeleted === true ? 'Unactive' : 'Active',
       renderCell: (params) => (
-        <Typography
-          color={params.value === 'ACTIVE' ? 'success.main' : 'error.main'}
-        >
-          {params.value === 'ACTIVE' ? t('common.active') : t('common.inactive')}
+        <Typography color={params.row.isDeleted === true ? 'error.main' : 'success.main'}>
+          {params.row.isDeleted === true ? 'Unactive' : 'Active'}
         </Typography>
       ),
     },

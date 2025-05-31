@@ -153,8 +153,6 @@ const SeatSelectionPage: React.FC = () => {
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
   const [mySelectedSeatIds, setMySelectedSeatIds] = useState<string[]>([]);
 
-  console.log('mySelectedSeatIds', mySelectedSeatIds);
-  
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
@@ -299,9 +297,7 @@ const SeatSelectionPage: React.FC = () => {
       subscription = socket.subscribe('/topic/seats', (message: any) => {
         try {
           const data = JSON.parse(message.body);
-          console.log('data on /topic/seats', data);
           // Update the seat in seatLayout in real time
-          console.log('seatLayout', seatLayout);
           setSeatLayout((prevLayout: Seat[][]) =>
             prevLayout.map(row =>
               row.map(seat =>
@@ -484,7 +480,6 @@ const SeatSelectionPage: React.FC = () => {
         paymentMethod: 'QR_SEPAY',
         amount: total,
       });
-      console.log(paymentRes)
       const paymentId = paymentRes?.data?.paymentId || paymentRes?.data?.result?.paymentId;
       if (!paymentId) throw new Error('Không lấy được paymentId từ API thanh toán');
 
@@ -517,7 +512,6 @@ const SeatSelectionPage: React.FC = () => {
       }).filter(label => label !== "");
 
       if (movieId) {
-        console.log('navigate to booking confirmation', paymentRes?.data?.result);
         navigate(`/booking-confirmation/${showtimeId}?bookingId=${bookingRes?.data?.result?.bookingId}&html=${encodeURIComponent(paymentRes?.data?.result?.htmlCode)}`, {
           state: {
             selectedSeats: seatLabels,

@@ -32,6 +32,7 @@ export function useSocket() {
           console.error('STOMP error:', frame.headers['message']);
         },
         onDisconnect: () => {
+          console.log('STOMP disconnected');
           setConnected(false);
           if (!reconnectTimeout.current) {
             reconnectTimeout.current = setTimeout(connectSocket, 1000);
