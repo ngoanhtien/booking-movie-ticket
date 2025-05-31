@@ -15,6 +15,7 @@ import {
   MenuItem,
   InputAdornment,
   Tooltip,
+  CircularProgress,
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +27,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import UserForm from './UserForm';
 import { userService, UserRequest, UserResponse, UserCriteria } from '../../services/userService';
 import { User, UserRole } from '../../types/user';
+import RestoreIcon from '@mui/icons-material/Restore';
 
 const UserManagement: React.FC = () => {
   const { t } = useTranslation();
@@ -144,13 +146,23 @@ const UserManagement: React.FC = () => {
           >
             <EditIcon />
           </IconButton>
-          <IconButton
-            color="error"
-            onClick={() => handleDelete(params.row.id)}
-            size="small"
-          >
-            <DeleteIcon />
-          </IconButton>
+          {params.row.isDeleted === true ? (
+            <IconButton
+              color="success"
+              onClick={() => handleActivate(params.row.id)}
+              size="small"
+            >
+              <RestoreIcon />
+            </IconButton>
+          ) : (
+            <IconButton
+              color="error"
+              onClick={() => handleDelete(params.row.id)}
+              size="small"
+            >
+              <DeleteIcon />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -162,17 +174,36 @@ const UserManagement: React.FC = () => {
   };
 
   const handleEdit = (user: User) => {
-    setSelectedUser(user);
+    setSelectedUser({
+      ...(user as any),
+      roleId: user.role === 'ADMIN' ? '1' : '2',
+    } as any);
     setOpen(true);
   };
 
   const handleDelete = async (id: number) => {
     try {
+      setLoading(true);
       await userService.deactivateUser(id);
       setSuccess(t('users.deactivateSuccess'));
       fetchUsers();
     } catch (err) {
       setError(t('users.deactivateError'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleActivate = async (id: number) => {
+    try {
+      setLoading(true);
+      await userService.activateUser(id);
+      setSuccess(t('users.updateSuccess'));
+      fetchUsers();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || t('users.saveError'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -183,6 +214,7 @@ const UserManagement: React.FC = () => {
 
   const handleSave = async (userData: UserRequest, avatarFile?: File) => {
     try {
+      setLoading(true);
       if (userData.id) {
         await userService.updateUser(userData, avatarFile);
         setSuccess(t('users.updateSuccess'));
@@ -192,8 +224,10 @@ const UserManagement: React.FC = () => {
       }
       handleClose();
       fetchUsers();
-    } catch (err) {
-      setError(t('users.saveError'));
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || t('users.saveError'));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -329,6 +363,11 @@ const UserManagement: React.FC = () => {
             pageSizeOptions={[5, 10, 20]}
             checkboxSelection
             disableRowSelectionOnClick
+            sx={{
+              '& .MuiDataGrid-overlay': {
+                zIndex: 2001,
+              },
+            }}
           />
         </CardContent>
       </Card>
@@ -338,6 +377,25 @@ const UserManagement: React.FC = () => {
         maxWidth="md"
         fullWidth
       >
+        {/* Overlay loading cho Dialog */}
+        {loading && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              bgcolor: 'rgba(255,255,255,0.5)',
+              zIndex: 2002,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <CircularProgress size={48} />
+          </Box>
+        )}
         <UserForm
           user={selectedUser}
           onSave={handleSave}

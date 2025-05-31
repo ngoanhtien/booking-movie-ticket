@@ -282,7 +282,9 @@
       "bronze": "Đồng",
       "silver": "Bạc",
       "gold": "Vàng",
-      "platinum": "Bạch kim"
+      "platinum": "Bạch kim",
+      "basic": "Cơ bản",
+      "diamond": "Kim cương"
     },
     "status": "Trạng thái",
     "avatar": "Ảnh đại diện",
@@ -298,7 +300,11 @@
       "membershipLevelRequired": "Vui lòng chọn cấp độ thành viên",
       "roleRequired": "Vui lòng chọn vai trò",
       "statusRequired": "Vui lòng chọn trạng thái"
-    }
+    },
+    "password": "Mật khẩu",
+    "dob": "Ngày sinh",
+    "signupDevice": "Thiết bị đăng ký",
+    "roleId": "Mã vai trò"
   },
   "auth": {
     "login": "Đăng nhập",

@@ -1,0 +1,10 @@
+{
+  "basic": "Basic",
+  "diamond": "Diamond",
+  "users": {
+    "password": "Password",
+    "dob": "Date of birth",
+    "signupDevice": "Signup device",
+    "roleId": "Role ID"
+  }
+} 

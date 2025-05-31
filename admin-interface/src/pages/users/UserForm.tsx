@@ -25,10 +25,18 @@ interface Props {
   onCancel: () => void;
 }
 
+interface UserFormValues extends Omit<User, 'id'> {
+  id?: number;
+  password?: string;
+  dob?: string;
+  signupDevice?: string;
+  roleId?: string | number;
+}
+
 const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
   const { t } = useTranslation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(user?.avatarUrl || null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(user?.avatarUrl ? user.avatarUrl : null);
 
   const validationSchema = Yup.object({
     username: Yup.string()
@@ -38,15 +46,30 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
     email: Yup.string()
       .required(t('validation.required', { field: t('users.email') }))
       .email(t('validation.email')),
+    password: Yup.string()
+      .when([], {
+        is: () => !user || !user.id,
+        then: schema => schema.required(t('validation.required', { field: t('users.password') })).min(6, t('validation.minLength', { field: t('users.password'), min: 6 })),
+        otherwise: schema => schema.notRequired()
+      }),
     fullName: Yup.string()
       .required(t('validation.required', { field: t('users.fullName') }))
       .max(100, t('validation.maxLength', { field: t('users.fullName'), max: 100 })),
+    dob: Yup.string()
+      .required(t('validation.required', { field: t('users.dob') }))
+      .matches(/^\d{4}-\d{2}-\d{2}$/, t('validation.date')),
     phone: Yup.string()
       .required(t('validation.required', { field: t('users.phone') }))
       .matches(/^\+?[0-9]{10,15}$/, t('validation.phone')),
+    signupDevice: Yup.string()
+      .required(t('validation.required', { field: t('users.signupDevice') }))
+      .oneOf(['NORMAL', 'GOOGLE', 'FACEBOOK'], t('validation.invalid')),
     membershipLevel: Yup.string()
       .required(t('validation.required', { field: t('users.membershipLevel') }))
-      .oneOf(['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'], t('validation.invalidMembershipLevel')),
+      .oneOf(['BASIC', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND'], t('validation.invalidMembershipLevel')),
+    roleId: Yup.string()
+      .required(t('validation.required', { field: t('users.roleId') }))
+      .matches(/^\d+$/, t('validation.invalid')),
     role: Yup.string()
       .required(t('validation.required', { field: t('users.role') }))
       .oneOf(['USER', 'ADMIN'], t('validation.invalidRole')),
@@ -58,21 +81,49 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
       .nullable(),
   });
 
-  const formik = useFormik({
+  const formik = useFormik<UserFormValues>({
     initialValues: {
-      id: user?.id,
+      ...(typeof user?.id === 'number' ? { id: user.id } : {}),
       username: user?.username || '',
       email: user?.email || '',
+      password: '',
       fullName: user?.fullName || '',
+      dob: (user as any)?.dob || '',
       phone: user?.phone || '',
-      membershipLevel: (user?.membershipLevel as MembershipLevel) || 'BRONZE',
+      signupDevice: (user as any)?.signupDevice || 'NORMAL',
+      membershipLevel: (user?.membershipLevel as MembershipLevel) || 'BASIC',
+      roleId: ((user as any)?.roleId ? String((user as any)?.roleId) : ''),
       role: (user?.role as UserRole) || 'USER',
       status: (user?.status as UserStatus) || 'ACTIVE',
       avatarUrl: user?.avatarUrl || '',
     },
     validationSchema,
     onSubmit: (values) => {
-      onSave(values, selectedFile || undefined);
+      console.log(values);
+      const userPayload: any = {
+        username: values.username,
+        email: values.email,
+        fullName: values.fullName,
+        dob: values.dob,
+        phone: values.phone,
+        signupDevice: values.signupDevice,
+        membershipLevel: values.membershipLevel as MembershipLevel,
+        roleId: String(values.roleId),
+        role: values.role,
+        status: values.status
+      };
+      if (values.id) userPayload.id = values.id;
+      if (!user || !user.id) {
+        userPayload.password = values.password;
+      }
+      if (values.avatarUrl) {
+        userPayload.avatarUrl = values.avatarUrl;
+      }
+      if (selectedFile) {
+        onSave(userPayload, selectedFile);
+      } else {
+        onSave(userPayload, userPayload.avatarUrl ?? "");
+      }
     },
   });
 
@@ -87,6 +138,10 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
       reader.readAsDataURL(file);
     }
   };
+
+  React.useEffect(() => {
+    setPreviewUrl(user?.avatarUrl ? user.avatarUrl : null);
+  }, [user]);
 
   return (
     <form onSubmit={formik.handleSubmit}>
@@ -152,6 +207,36 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
               helperText={formik.touched.email && formik.errors.email}
             />
           </Grid>
+          {/* Password chỉ hiển thị khi tạo mới user */}
+          {(!user || !user.id) && (
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                id="password"
+                name="password"
+                label={t('users.password') || 'Mật khẩu'}
+                type="password"
+                value={formik.values.password || ''}
+                onChange={formik.handleChange}
+                error={formik.touched.password && Boolean(formik.errors.password)}
+                helperText={formik.touched.password && formik.errors.password}
+              />
+            </Grid>
+          )}
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              id="dob"
+              name="dob"
+              label={t('users.dob') || 'Ngày sinh'}
+              type="date"
+              InputLabelProps={{ shrink: true }}
+              value={formik.values.dob || ''}
+              onChange={formik.handleChange}
+              error={formik.touched.dob && Boolean(formik.errors.dob)}
+              helperText={formik.touched.dob && formik.errors.dob}
+            />
+          </Grid>
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
@@ -188,26 +273,27 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
               error={formik.touched.membershipLevel && Boolean(formik.errors.membershipLevel)}
               helperText={formik.touched.membershipLevel && formik.errors.membershipLevel}
             >
-              <MenuItem value="BRONZE">{t('users.membershipLevels.bronze')}</MenuItem>
+              <MenuItem value="BASIC">{t('users.membershipLevels.basic') || 'BASIC'}</MenuItem>
               <MenuItem value="SILVER">{t('users.membershipLevels.silver')}</MenuItem>
               <MenuItem value="GOLD">{t('users.membershipLevels.gold')}</MenuItem>
               <MenuItem value="PLATINUM">{t('users.membershipLevels.platinum')}</MenuItem>
+              <MenuItem value="DIAMOND">{t('users.membershipLevels.diamond') || 'DIAMOND'}</MenuItem>
             </TextField>
           </Grid>
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
               select
-              id="role"
-              name="role"
+              id="roleId"
+              name="roleId"
               label={t('users.role')}
-              value={formik.values.role}
+              value={formik.values.roleId || ''}
               onChange={formik.handleChange}
-              error={formik.touched.role && Boolean(formik.errors.role)}
-              helperText={formik.touched.role && formik.errors.role}
+              error={formik.touched.roleId && Boolean(formik.errors.roleId)}
+              helperText={formik.touched.roleId && formik.errors.roleId}
             >
-              <MenuItem value="USER">{t('users.roles.user')}</MenuItem>
-              <MenuItem value="ADMIN">{t('users.roles.admin')}</MenuItem>
+              <MenuItem value="1">{t('users.roles.admin')}</MenuItem>
+              <MenuItem value="2">{t('users.roles.user')}</MenuItem>
             </TextField>
           </Grid>
           <Grid item xs={12} sm={6}>
@@ -224,6 +310,23 @@ const UserForm: React.FC<Props> = ({ user, onSave, onCancel }) => {
             >
               <MenuItem value="ACTIVE">{t('common.active')}</MenuItem>
               <MenuItem value="INACTIVE">{t('common.inactive')}</MenuItem>
+            </TextField>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              id="signupDevice"
+              name="signupDevice"
+              label={t('users.signupDevice') || 'Thiết bị đăng ký'}
+              select
+              value={formik.values.signupDevice || 'NORMAL'}
+              onChange={formik.handleChange}
+              error={formik.touched.signupDevice && Boolean(formik.errors.signupDevice)}
+              helperText={formik.touched.signupDevice && formik.errors.signupDevice}
+            >
+              <MenuItem value="NORMAL">NORMAL</MenuItem>
+              <MenuItem value="GOOGLE">GOOGLE</MenuItem>
+              <MenuItem value="FACEBOOK">FACEBOOK</MenuItem>
             </TextField>
           </Grid>
         </Grid>

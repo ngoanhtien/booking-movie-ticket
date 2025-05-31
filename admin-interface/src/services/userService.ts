@@ -117,14 +117,20 @@ export const userService = {
     return response.data;
   },
 
-  updateUser: async (userData: UserRequest, avatarFile?: File) => {
+  updateUser: async (userData: any, avatarFile?: File) => {
     const formData = new FormData();
-    formData.append('userRequestData', new Blob([JSON.stringify(userData)], {
-      type: 'application/json'
-    }));
-    if (avatarFile) {
-      formData.append('avatarUrl', avatarFile);
-    }
+    if (userData.id) formData.append('id', String(userData.id));
+    if (userData.username) formData.append('username', userData.username);
+    if (userData.email) formData.append('email', userData.email);
+    if (userData.fullName) formData.append('fullName', userData.fullName);
+    if (userData.dob) formData.append('dob', userData.dob);
+    if (userData.phone) formData.append('phone', userData.phone);
+    if (userData.signupDevice) formData.append('signupDevice', userData.signupDevice);
+    if (userData.membershipLevel) formData.append('membershipLevel', userData.membershipLevel);
+    if (userData.roleId) formData.append('roleId', String(userData.roleId));
+    if (userData.role) formData.append('role', userData.role);
+    if (userData.status) formData.append('status', userData.status);
+    if (avatarFile) formData.append('avatarUrl', avatarFile);
 
     const response = await axios.put(`${API_URL}/user`, formData, {
       headers: {

@@ -14,4 +14,4 @@ export interface User {
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE';
 
-export type MembershipLevel = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'; 
+export type MembershipLevel = 'BASIC' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND'; 

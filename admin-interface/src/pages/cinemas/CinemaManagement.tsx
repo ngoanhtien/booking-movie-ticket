@@ -13,6 +13,7 @@ import {
   IconButton,
   Snackbar,
   Alert,
+  Avatar,
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import { useTranslation } from 'react-i18next';
@@ -97,8 +98,8 @@ const CinemaManagement: React.FC = () => {
 
   const fetchCinemas = async () => {
     try {
-      const response = await axios.get('/api/cinema');
-      setCinemas(response.data.data.content);
+      const response = await axios.get('/cinema');
+      setCinemas(response.data.result.content);
     } catch (error) {
       setSnackbar({
         open: true,
@@ -158,10 +159,32 @@ const CinemaManagement: React.FC = () => {
 
   const columns: GridColDef[] = [
     { field: 'id', headerName: 'ID', width: 70 },
-    { field: 'name', headerName: 'Tên rạp', flex: 1 },
-    { field: 'hotline', headerName: 'Số điện thoại', width: 150 },
-    { field: 'address', headerName: 'Địa chỉ', flex: 1 },
-    { field: 'description', headerName: 'Mô tả', flex: 1 },
+    { field: 'name', headerName: 'Tên rạp', width: 180 },
+    { field: 'hotline', headerName: 'Hotline', width: 130 },
+    { field: 'description', headerName: 'Mô tả', width: 250 },
+    { field: 'address', headerName: 'Địa chỉ', width: 200 },
+    {
+      field: 'logoUrl',
+      headerName: 'Logo',
+      width: 100,
+      renderCell: (params) => (
+        <Avatar src={params.value} alt={params.row.name} variant="rounded" />
+      ),
+    },
+    {
+      field: 'isDeleted',
+      headerName: 'Trạng thái',
+      width: 120,
+      renderCell: (params) => (
+        <Typography color={params.value ? 'error.main' : 'success.main'}>
+          {params.value === false ? 'Active' : 'Unactive'}
+        </Typography>
+      ),
+    },
+    { field: 'createdBy', headerName: 'Người tạo', width: 120 },
+    { field: 'createdAt', headerName: 'Ngày tạo', width: 180,
+      valueGetter: (params) => params.value ? new Date(params.value).toLocaleString() : ''
+    },
     {
       field: 'actions',
       headerName: 'Thao tác',
@@ -208,10 +231,9 @@ const CinemaManagement: React.FC = () => {
           <DataGrid
             rows={cinemas}
             columns={columns}
-            paginationModel={{ page: 0, pageSize: 5 }}
-            pageSizeOptions={[5, 10]}
-            disableRowSelectionOnClick
+            getRowId={(row) => row.id}
             autoHeight
+            pageSizeOptions={[5, 10, 20]}
           />
         </div>
       </Paper>
