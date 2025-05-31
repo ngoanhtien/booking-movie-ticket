@@ -19,7 +19,7 @@ public interface UserService {
 
     UserCreatedResponse createUser(UserForCreateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
-    void updateUser(UserForUpdateRequest userRequest, MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    void updateUser(UserForUpdateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void activateUser(Long id);
 

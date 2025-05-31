@@ -27,6 +27,7 @@ public abstract class UserMapper {
     @Mapping(target = "avatarUrl", ignore = true)
     public abstract User convertRequestToUser(UserForCreateRequest request);
 
+    @Mapping(target = "avatarUrl", ignore = true)
     public abstract void updateUserFromRequest(UserForUpdateRequest request, @MappingTarget User user);
 
     public abstract UserCreatedResponse convertEntityToUserCreatedResponse(User user);

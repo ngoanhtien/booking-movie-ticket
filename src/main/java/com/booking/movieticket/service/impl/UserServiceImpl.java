@@ -1,8 +1,8 @@
 package com.booking.movieticket.service.impl;
 
 import com.booking.movieticket.dto.criteria.UserCriteria;
-import com.booking.movieticket.dto.request.admin.update.UserForUpdateRequest;
 import com.booking.movieticket.dto.request.admin.create.UserForCreateRequest;
+import com.booking.movieticket.dto.request.admin.update.UserForUpdateRequest;
 import com.booking.movieticket.dto.response.admin.UserResponse;
 import com.booking.movieticket.dto.response.admin.create.UserCreatedResponse;
 import com.booking.movieticket.entity.User;
@@ -85,8 +85,8 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void updateUser(UserForUpdateRequest userRequest, MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(avatarUrl, bindingResult);
+    public void updateUser(UserForUpdateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(userRequest.getAvatarUrl(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
@@ -99,7 +99,7 @@ public class UserServiceImpl implements UserService {
             }
             User user = userRepository.findById(userRequest.getId()).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
             userMapper.updateUserFromRequest(userRequest, user);
-            processAndSetImages(user, avatarUrl);
+            processAndSetImages(user, userRequest.getAvatarUrl());
             userRepository.save(user);
         } catch (IOException e) {
             throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);

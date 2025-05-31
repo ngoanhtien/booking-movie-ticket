@@ -66,8 +66,8 @@ public class UserController {
     }
 
     @PutMapping
-    public ResponseEntity<ApiResponse<String>> updateUser(@Valid @RequestPart("user") UserForUpdateRequest userRequest, @RequestPart(value = "avatarUrl", required = false) MultipartFile avatarUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        userService.updateUser(userRequest, avatarUrl, bindingResult);
+    public ResponseEntity<ApiResponse<String>> updateUser(@ModelAttribute @Valid UserForUpdateRequest userRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        userService.updateUser(userRequest, bindingResult);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ApiResponse<>("User details fetched successfully."));
     }
 
