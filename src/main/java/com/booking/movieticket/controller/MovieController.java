@@ -57,12 +57,10 @@ public class MovieController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<MovieCreatedResponse>> createMovie(@Valid @RequestPart("movie") MovieForCreateRequest movieRequest,
-                                                                         @RequestPart(value = "smallImgUrl", required = false) MultipartFile smallImgUrl,
-                                                                         @RequestPart(value = "largeImgUrl", required = false) MultipartFile largeImgUrl,
+    public ResponseEntity<ApiResponse<MovieCreatedResponse>> createMovie(@ModelAttribute @Valid MovieForCreateRequest movieRequest,
                                                                          BindingResult bindingResult) throws MethodArgumentNotValidException {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ApiResponse<>("Movie created successfully.", movieService.createMovie(movieRequest, smallImgUrl, largeImgUrl, bindingResult)));
+                .body(new ApiResponse<>("Movie created successfully.", movieService.createMovie(movieRequest, bindingResult)));
     }
 
     @PutMapping

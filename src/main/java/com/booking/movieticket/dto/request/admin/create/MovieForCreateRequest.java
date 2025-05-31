@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.validator.constraints.URL;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -55,6 +56,10 @@ public class MovieForCreateRequest {
 
     @NotNull(message = "Movie status must not be null.")
     private StatusMovie status;
+
+    private MultipartFile smallImgUrlFile;
+
+    private MultipartFile bigImgUrlFile;
 
     @NotEmpty(message = "At least one category must be selected.")
     private Set<Long> categoryIds;

@@ -20,7 +20,7 @@ public interface MovieService {
 
     Page<MovieResponse> getAllMovies(MovieCriteria movieCriteria, Pageable pageable);
 
-    MovieCreatedResponse createMovie(MovieForCreateRequest movieRequest, MultipartFile smallImgUrl, MultipartFile largeImgUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    MovieCreatedResponse createMovie(MovieForCreateRequest movieRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void updateMovie(MovieForUpdateRequest movieRequest, MultipartFile smallImgUrl, MultipartFile largeImgUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
 

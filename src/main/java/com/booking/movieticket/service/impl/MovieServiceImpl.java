@@ -59,15 +59,15 @@ public class MovieServiceImpl implements MovieService {
     }
 
     @Override
-    public MovieCreatedResponse createMovie(MovieForCreateRequest movieRequest, MultipartFile smallImgUrl, MultipartFile largeImgUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(smallImgUrl, largeImgUrl, bindingResult);
+    public MovieCreatedResponse createMovie(MovieForCreateRequest movieRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImages(movieRequest.getSmallImgUrlFile(), movieRequest.getBigImgUrlFile(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
         try {
             Movie movie = movieMapper.convertRequestToMovie(movieRequest);
             movieMapper.mapRelations(movie, movieRequest, categoryRepository, actorRepository);
-            processAndSetImages(movie, smallImgUrl, largeImgUrl);
+            processAndSetImages(movie, movieRequest.getSmallImgUrlFile(), movieRequest.getBigImgUrlFile());
             movie.setIsDeleted(false);
             return movieMapper.convertEntityToMovieCreatedResponse(movieRepository.save(movie));
         } catch (IOException e) {
