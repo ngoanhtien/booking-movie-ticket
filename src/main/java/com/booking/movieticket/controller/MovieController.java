@@ -1,14 +1,14 @@
 package com.booking.movieticket.controller;
 
 import com.booking.movieticket.dto.criteria.MovieCriteria;
-import com.booking.movieticket.dto.request.admin.update.MovieForUpdateRequest;
 import com.booking.movieticket.dto.request.admin.create.MovieForCreateRequest;
+import com.booking.movieticket.dto.request.admin.update.MovieForUpdateRequest;
 import com.booking.movieticket.dto.response.ApiResponse;
 import com.booking.movieticket.dto.response.admin.MovieResponse;
 import com.booking.movieticket.dto.response.admin.create.MovieCreatedResponse;
 import com.booking.movieticket.entity.Movie;
-import com.booking.movieticket.service.MovieService;
 import com.booking.movieticket.service.ImageUploadService;
+import com.booking.movieticket.service.MovieService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.AccessLevel;
@@ -64,11 +64,9 @@ public class MovieController {
     }
 
     @PutMapping
-    public ResponseEntity<ApiResponse<String>> updateMovie(@Valid @RequestPart("movie") MovieForUpdateRequest movieRequest,
-                                                           @RequestPart(value = "smallImgUrl", required = false) MultipartFile smallImgUrl,
-                                                           @RequestPart(value = "largeImgUrl", required = false) MultipartFile largeImgUrl,
+    public ResponseEntity<ApiResponse<String>> updateMovie(@ModelAttribute @Valid MovieForUpdateRequest movieRequest,
                                                            BindingResult bindingResult) throws MethodArgumentNotValidException {
-        movieService.updateMovie(movieRequest, smallImgUrl, largeImgUrl, bindingResult);
+        movieService.updateMovie(movieRequest, bindingResult);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new ApiResponse<>("Cinema updated successfully."));
     }
@@ -94,15 +92,15 @@ public class MovieController {
             @RequestParam("imageType") String imageType) {
         try {
             log.info("Uploading {} image for movie ID: {}", imageType, movieId);
-            
+
             if (file.isEmpty()) {
                 return ResponseEntity.badRequest()
                         .body(new ApiResponse<>("No file uploaded", null));
             }
-            
+
             String imageUrl = imageUploadService.uploadImage(file);
             log.info("Image uploaded successfully. URL: {}", imageUrl);
-            
+
             Movie movie = movieService.findMovie(movieId);
             if ("small".equalsIgnoreCase(imageType)) {
                 movie.setImageSmallUrl(imageUrl);
@@ -112,15 +110,15 @@ public class MovieController {
                 return ResponseEntity.badRequest()
                         .body(new ApiResponse<>("Invalid image type. Must be 'small' or 'large'", null));
             }
-            
+
             movieService.saveMovie(movie);
-            
+
             Map<String, String> result = new HashMap<>();
             result.put("imageUrl", imageUrl);
-            
+
             return ResponseEntity.ok()
                     .body(new ApiResponse<>("Image uploaded successfully", result));
-            
+
         } catch (IOException e) {
             log.error("Error uploading image: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

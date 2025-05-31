@@ -11,10 +11,7 @@ import com.booking.movieticket.exception.AppException;
 import com.booking.movieticket.exception.ErrorCode;
 import com.booking.movieticket.repository.ActorRepository;
 import com.booking.movieticket.repository.CategoryRepository;
-import org.mapstruct.AfterMapping;
-import org.mapstruct.Context;
-import org.mapstruct.Mapper;
-import org.mapstruct.MappingTarget;
+import org.mapstruct.*;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -27,6 +24,10 @@ public interface MovieMapper {
     MovieCreatedResponse convertEntityToMovieCreatedResponse(Movie movie);
 
     MovieResponse convertEntityToMovieResponse(Movie movie);
+
+    @Mapping(target = "imageSmallUrl", ignore = true)
+    @Mapping(target = "imageLargeUrl", ignore = true)
+    void updateMovieFromRequest(MovieForUpdateRequest request, @MappingTarget Movie movie);
 
     @AfterMapping
     default void mapRelations(@MappingTarget Movie movie, MovieForCreateRequest movieRequest, @Context CategoryRepository categoryRepository, @Context ActorRepository actorRepository) {

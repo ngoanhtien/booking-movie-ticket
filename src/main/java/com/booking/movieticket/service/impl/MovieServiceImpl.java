@@ -77,8 +77,8 @@ public class MovieServiceImpl implements MovieService {
 
     @Override
     @Transactional
-    public void updateMovie(MovieForUpdateRequest movieRequest, MultipartFile smallImgUrl, MultipartFile largeImgUrl, BindingResult bindingResult) throws MethodArgumentNotValidException {
-        validateImages(smallImgUrl, largeImgUrl, bindingResult);
+    public void updateMovie(MovieForUpdateRequest movieRequest, BindingResult bindingResult) throws MethodArgumentNotValidException {
+        validateImageForUpdate(movieRequest.getSmallImgUrlFile(), movieRequest.getBigImgUrlFile(), movieRequest.getSmallImgUrl(), movieRequest.getBigImgUrl(), bindingResult);
         if (bindingResult.hasErrors()) {
             throw new MethodArgumentNotValidException(null, bindingResult);
         }
@@ -88,8 +88,9 @@ public class MovieServiceImpl implements MovieService {
             }
             Movie movie = movieRepository.findById(movieRequest.getId())
                     .orElseThrow(() -> new AppException(ErrorCode.MOVIE_NOT_FOUND));
+            movieMapper.updateMovieFromRequest(movieRequest, movie);
             movieMapper.mapRelations(movie, movieRequest, categoryRepository, actorRepository);
-            processAndSetImages(movie, smallImgUrl, largeImgUrl);
+            processAndSetForUpdate(movie, movieRequest.getSmallImgUrlFile(), movieRequest.getBigImgUrlFile(), movieRequest.getSmallImgUrl(), movieRequest.getBigImgUrl());
             movieRepository.save(movie);
         } catch (IOException e) {
             throw new AppException(ErrorCode.UPLOAD_IMAGE_FAILED);
@@ -149,6 +150,19 @@ public class MovieServiceImpl implements MovieService {
         }
     }
 
+    private void validateImageForUpdate(MultipartFile smallImgUrlFile, MultipartFile bigImgUrlFile,
+                                String smallImgUrl, String bigImgUrl, BindingResult bindingResult) {
+        if ((smallImgUrlFile == null || smallImgUrlFile.isEmpty()) &&
+            (smallImgUrl == null || smallImgUrl.isBlank())) {
+            bindingResult.rejectValue("smallImgUrlFile", "movie.smallImage.required", "Small image is required");
+        }
+
+        if ((bigImgUrlFile == null || bigImgUrlFile.isEmpty()) &&
+            (bigImgUrl == null || bigImgUrl.isBlank())) {
+            bindingResult.rejectValue("bigImgUrlFile", "movie.largeImage.required", "Large image is required");
+        }
+    }
+
     private void processAndSetImages(Movie movie, MultipartFile smallImgUrl, MultipartFile largeImgUrl) throws IOException {
         if (smallImgUrl != null && !smallImgUrl.isEmpty()) {
             movie.setImageSmallUrl(imageUploadService.uploadImage(smallImgUrl));
@@ -158,6 +172,24 @@ public class MovieServiceImpl implements MovieService {
             movie.setImageLargeUrl(imageUploadService.uploadImage(largeImgUrl));
         }
     }
+
+    private void processAndSetForUpdate(Movie movie, MultipartFile smallImgUrl, MultipartFile largeImgUrl,
+                                     String currentSmallImgUrl, String currentLargeImgUrl) throws IOException {
+        if (smallImgUrl != null && !smallImgUrl.isEmpty()) {
+            String uploadedSmallUrl = imageUploadService.uploadImage(smallImgUrl);
+            movie.setImageSmallUrl(uploadedSmallUrl);
+        } else if (currentSmallImgUrl != null && !currentSmallImgUrl.isBlank()) {
+            movie.setImageSmallUrl(currentSmallImgUrl);
+        }
+
+        if (largeImgUrl != null && !largeImgUrl.isEmpty()) {
+            String uploadedLargeUrl = imageUploadService.uploadImage(largeImgUrl);
+            movie.setImageLargeUrl(uploadedLargeUrl);
+        } else if (currentLargeImgUrl != null && !currentLargeImgUrl.isBlank()) {
+            movie.setImageLargeUrl(currentLargeImgUrl);
+        }
+    }
+
 
     private void updateMovieStatus(Long id, boolean isDeleted) {
         if (id == null) {

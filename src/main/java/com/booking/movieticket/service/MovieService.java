@@ -22,7 +22,7 @@ public interface MovieService {
 
     MovieCreatedResponse createMovie(MovieForCreateRequest movieRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
-    void updateMovie(MovieForUpdateRequest movieRequest, MultipartFile smallImgUrl, MultipartFile largeImgUrl, BindingResult bindingResult) throws MethodArgumentNotValidException;
+    void updateMovie(MovieForUpdateRequest movieRequest, BindingResult bindingResult) throws MethodArgumentNotValidException;
 
     void activateMovie(Long id);
 
