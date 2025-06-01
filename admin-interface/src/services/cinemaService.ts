@@ -388,4 +388,14 @@ export const getRoomsByBranchId = async (branchId: number) => {
     console.error(`Error fetching rooms for branch ${branchId}:`, error);
     throw new Error('Failed to fetch rooms');
   }
+};
+
+export const deleteCinema = async (id: string | number) => {
+  const response = await axios.delete(`/cinema/${id}`);
+  return response.data;
+};
+
+export const unactiveCinema = async (id: string | number) => {
+  const response = await axios.put(`/cinema/${id}`);
+  return response.data;
 }; 

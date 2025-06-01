@@ -20,10 +20,12 @@ import { useTranslation } from 'react-i18next';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import RestoreIcon from '@mui/icons-material/Restore';
 import { Cinema, CinemaFormData } from '../../types/cinema';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import axios from 'axios';
+import { deleteCinema, unactiveCinema } from '../../services/cinemaService';
 
 const validationSchema = Yup.object({
   name: Yup.string()
@@ -131,23 +133,18 @@ const CinemaManagement: React.FC = () => {
     setOpenDialog(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa rạp chiếu phim này?')) {
-      try {
-        await axios.delete(`/api/cinema/${id}`);
-        setSnackbar({
-          open: true,
-          message: 'Xóa rạp chiếu phim thành công',
-          severity: 'success',
-        });
-        fetchCinemas();
-      } catch (error) {
-        setSnackbar({
-          open: true,
-          message: 'Không thể xóa rạp chiếu phim',
-          severity: 'error',
-        });
+  const handleDelete = async (id: string | number, isDeleted: boolean) => {
+    try {
+      if (!isDeleted) {
+        await deleteCinema(id);
+        setSnackbar({ open: true, message: 'Xóa rạp thành công!', severity: 'success' });
+      } else {
+        await unactiveCinema(id);
+        setSnackbar({ open: true, message: 'Khôi phục rạp thành công!', severity: 'success' });
       }
+      fetchCinemas();
+    } catch (error) {
+      setSnackbar({ open: true, message: 'Có lỗi xảy ra!', severity: 'error' });
     }
   };
 
@@ -198,13 +195,23 @@ const CinemaManagement: React.FC = () => {
           >
             <EditIcon />
           </IconButton>
-          <IconButton
-            size="small"
-            onClick={() => handleDelete(params.row.id)}
-            color="error"
-          >
-            <DeleteIcon />
-          </IconButton>
+          {params.row.isDeleted === false ? (
+            <IconButton
+              size="small"
+              onClick={() => handleDelete(params.row.id, false)}
+              color="error"
+            >
+              <DeleteIcon />
+            </IconButton>
+          ) : (
+            <IconButton
+              size="small"
+              onClick={() => handleDelete(params.row.id, true)}
+              color="success"
+            >
+              <RestoreIcon />
+            </IconButton>
+          )}
         </>
       ),
     },

@@ -25,10 +25,12 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import { Movie, MovieFormData } from '../../types';
 import MovieIcon from '@mui/icons-material/Movie';
 import CloseIcon from '@mui/icons-material/Close';
+import { useQuery } from '@tanstack/react-query';
+import moment from 'moment';
 
 interface MovieFormProps {
   movie: Movie | null;
-  onSave: (formData: MovieFormData) => void;
+  onSave: (formData: any) => void;
   onCancel: () => void;
 }
 
@@ -36,36 +38,71 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
   const { t } = useTranslation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(movie?.posterUrl || null);
+  const [smallImgFile, setSmallImgFile] = useState<File | null>(null);
+  const [bigImgFile, setBigImgFile] = useState<File | null>(null);
+  const [smallImgPreview, setSmallImgPreview] = useState<string | null>(movie?.imageSmallUrl || null);
+  const [bigImgPreview, setBigImgPreview] = useState<string | null>(movie?.imageLargeUrl || null);
+
+  // Lấy danh sách thể loại và diễn viên (giả lập, bạn có thể thay bằng API thực tế)
+  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => [ { id: 1, name: 'Hoạt Hình' }, { id: 2, name: 'Phiêu Lưu' }, { id: 3, name: 'Hài' } ] });
+  const { data: actors = [] } = useQuery({ queryKey: ['actors'], queryFn: async () => [ { id: 1, name: 'Kazuaki Imai' }, { id: 2, name: 'Yamada Takayuki' } ] });
 
   const validationSchema = Yup.object({
-    title: Yup.string().required(t('validation.required', { field: t('movies.title') })),
-    description: Yup.string().required(t('validation.required', { field: t('movies.description') })),
-    duration: Yup.number()
-      .required(t('validation.required', { field: t('movies.duration') }))
-      .min(1, t('validation.minLength', { field: t('movies.duration'), min: 1 })),
-    releaseDate: Yup.date().required(t('validation.required', { field: t('movies.releaseDate') })),
-    status: Yup.string().required(t('validation.required', { field: t('common.status') })),
-    posterUrl: Yup.string().url(t('validation.url')),
+    name: Yup.string().required('Tên phim là bắt buộc'),
+    summary: Yup.string().required('Mô tả ngắn là bắt buộc'),
+    descriptionLong: Yup.string().required('Mô tả dài là bắt buộc'),
+    director: Yup.string().required('Đạo diễn là bắt buộc'),
+    ageLimit: Yup.number().min(0).required('Giới hạn tuổi là bắt buộc'),
+    duration: Yup.number().min(1).required('Thời lượng là bắt buộc'),
+    releasedDate: Yup.date().required('Ngày phát hành là bắt buộc'),
+    language: Yup.string().required('Ngôn ngữ là bắt buộc'),
+    trailerUrl: Yup.string().url('Phải là URL hợp lệ').required('Trailer là bắt buộc'),
+    status: Yup.string().required('Trạng thái là bắt buộc'),
+    categoryIds: Yup.array().min(1, 'Chọn ít nhất 1 thể loại'),
+    actorIds: Yup.array().min(1, 'Chọn ít nhất 1 diễn viên'),
+    smallImgUrlFile: Yup.mixed().required('Ảnh nhỏ là bắt buộc'),
+    bigImgUrlFile: Yup.mixed().required('Ảnh lớn là bắt buộc'),
   });
 
-  const formik = useFormik<MovieFormData>({
+  const formik = useFormik({
     initialValues: {
-      title: movie?.title || '',
-      description: movie?.description || '',
+      name: movie?.name || '',
+      summary: movie?.summary || '',
+      descriptionLong: movie?.descriptionLong || '',
+      director: movie?.director || '',
+      ageLimit: movie?.ageLimit || 0,
       duration: movie?.duration || 0,
-      releaseDate: movie?.releaseDate ? new Date(movie.releaseDate) : new Date(),
-      status: movie?.status === 'SHOWING' ? 'ACTIVE' : movie?.status === 'UPCOMING' ? 'INACTIVE' : (movie?.status || 'ACTIVE'),
-      posterUrl: movie?.posterUrl || '',
-      posterFile: null
+      releasedDate: movie?.releasedDate ? new Date(movie.releasedDate) : new Date(),
+      language: movie?.language || '',
+      trailerUrl: movie?.trailerUrl || '',
+      status: movie?.status || 'SHOWING',
+      categoryIds: movie?.categories?.map((c: any) => c.id) || [],
+      actorIds: movie?.actors?.map((a: any) => a.id) || [],
+      smallImgUrlFile: null,
+      bigImgUrlFile: null,
     },
     validationSchema,
     onSubmit: (values) => {
-      // Include the selectedFile in the form data
-      const formData = {
-        ...values,
-        posterFile: selectedFile
-      };
+      // Map đúng tên trường backend
+      const formData = new FormData();
+      formData.append('name', values.name);
+      formData.append('summary', String(values.summary));
+      formData.append('descriptionLong', String(values.descriptionLong));
+      formData.append('director', String(values.director));
+      formData.append('ageLimit', String(values.ageLimit));
+      formData.append('duration', String(values.duration));
+      formData.append('releasedDate', moment(values.releasedDate).format("YYYY-MM-DD"));
+      formData.append('language', String(values.language));
+      formData.append('trailerUrl', values.trailerUrl);
+      formData.append('status', values.status);
+      values.categoryIds.forEach((id: any) => formData.append('categoryIds', id));
+      values.actorIds.forEach((id: any) => formData.append('actorIds', id));
+      if (smallImgFile) formData.append('smallImgUrlFile', smallImgFile);
+      if (bigImgFile) formData.append('bigImgUrlFile', bigImgFile);
       onSave(formData);
+    },
+    validate(values) {
+      console.log(values);
     },
   });
 
@@ -92,6 +129,25 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
     formik.setFieldValue('posterUrl', '');
   };
 
+  // Xử lý chọn file ảnh nhỏ
+  const handleSmallImgChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSmallImgFile(file);
+      setSmallImgPreview(URL.createObjectURL(file));
+      formik.setFieldValue('smallImgUrlFile', file);
+    }
+  };
+  // Xử lý chọn file ảnh lớn
+  const handleBigImgChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setBigImgFile(file);
+      setBigImgPreview(URL.createObjectURL(file));
+      formik.setFieldValue('bigImgUrlFile', file);
+    }
+  };
+
   return (
     <form onSubmit={formik.handleSubmit}>
       <DialogTitle>
@@ -104,24 +160,37 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
               fullWidth
               margin="normal"
               label={t('movies.title')}
-              name="title"
-              value={formik.values.title}
+              name="name"
+              value={formik.values.name}
               onChange={formik.handleChange}
-              error={formik.touched.title && Boolean(formik.errors.title)}
-              helperText={formik.touched.title && formik.errors.title}
+              error={formik.touched.name && Boolean(formik.errors.name)}
+              helperText={formik.touched.name && formik.errors.name}
             />
             
             <TextField
               fullWidth
               margin="normal"
               label={t('movies.description')}
-              name="description"
+              name="summary"
               multiline
               rows={4}
-              value={formik.values.description}
+              value={formik.values.summary}
               onChange={formik.handleChange}
-              error={formik.touched.description && Boolean(formik.errors.description)}
-              helperText={formik.touched.description && formik.errors.description}
+              error={formik.touched.summary && Boolean(formik.errors.summary)}
+              helperText={formik.touched.summary && formik.errors.summary}
+            />
+            
+            <TextField
+              fullWidth
+              margin="normal"
+              label={t('movies.descriptionLong')}
+              name="descriptionLong"
+              multiline
+              rows={4}
+              value={formik.values.descriptionLong}
+              onChange={formik.handleChange}
+              error={formik.touched.descriptionLong && Boolean(formik.errors.descriptionLong)}
+              helperText={formik.touched.descriptionLong && formik.errors.descriptionLong}
             />
             
             <Grid container spacing={2}>
@@ -151,8 +220,8 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
                     error={formik.touched.status && Boolean(formik.errors.status)}
                     label={t('common.status')}
                   >
-                    <MenuItem value="ACTIVE">{t('common.active')}</MenuItem>
-                    <MenuItem value="INACTIVE">{t('common.inactive')}</MenuItem>
+                    <MenuItem value="SHOWING">{t('common.active')}</MenuItem>
+                    <MenuItem value="UPCOMING">{t('common.inactive')}</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>
@@ -160,19 +229,128 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
             
             <LocalizationProvider dateAdapter={AdapterDateFns}>
               <DatePicker
-                label={t('movies.releaseDate')}
-                value={formik.values.releaseDate}
-                onChange={(date) => formik.setFieldValue('releaseDate', date || new Date())}
+                label={t('movies.releasedDate')}
+                value={formik.values.releasedDate}
+                onChange={(date) => formik.setFieldValue('releasedDate', date || new Date())}
                 slotProps={{
                   textField: {
                     fullWidth: true,
                     margin: "normal",
-                    error: formik.touched.releaseDate && Boolean(formik.errors.releaseDate),
-                    helperText: formik.touched.releaseDate && formik.errors.releaseDate ? String(formik.errors.releaseDate) : undefined
+                    error: formik.touched.releasedDate && Boolean(formik.errors.releasedDate),
+                    helperText: formik.touched.releasedDate && formik.errors.releasedDate ? String(formik.errors.releasedDate) : undefined
                   }
                 }}
               />
             </LocalizationProvider>
+            
+            <TextField
+              fullWidth
+              margin="normal"
+              label={t('movies.director')}
+              name="director"
+              value={formik.values.director}
+              onChange={formik.handleChange}
+              error={formik.touched.director && Boolean(formik.errors.director)}
+              helperText={formik.touched.director && formik.errors.director}
+            />
+            
+            <TextField
+              fullWidth
+              margin="normal"
+              label={t('movies.ageLimit')}
+              name="ageLimit"
+              type="number"
+              value={formik.values.ageLimit}
+              onChange={formik.handleChange}
+              error={formik.touched.ageLimit && Boolean(formik.errors.ageLimit)}
+              helperText={formik.touched.ageLimit && formik.errors.ageLimit}
+            />
+            
+            <TextField
+              fullWidth
+              margin="normal"
+              label={t('movies.language')}
+              name="language"
+              value={formik.values.language}
+              onChange={formik.handleChange}
+              error={formik.touched.language && Boolean(formik.errors.language)}
+              helperText={formik.touched.language && formik.errors.language}
+            />
+            
+            <TextField
+              fullWidth
+              margin="normal"
+              label={t('movies.trailerUrl')}
+              name="trailerUrl"
+              value={formik.values.trailerUrl}
+              onChange={formik.handleChange}
+              error={formik.touched.trailerUrl && Boolean(formik.errors.trailerUrl)}
+              helperText={formik.touched.trailerUrl && formik.errors.trailerUrl}
+            />
+
+            <FormControl fullWidth margin="normal" error={formik.touched.categoryIds && Boolean(formik.errors.categoryIds)}>
+              <InputLabel>{t('movies.categories')}</InputLabel>
+              <Select
+                name="categoryIds"
+                label={t('movies.categories')}
+                multiple
+                value={formik.values.categoryIds}
+                onChange={formik.handleChange}
+                renderValue={(selected) =>
+                  categories
+                    .filter((cat: any) => selected.includes(cat.id))
+                    .map((cat: any) => cat.name)
+                    .join(', ')
+                }
+              >
+                {categories.map((cat: any) => (
+                  <MenuItem key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </MenuItem>
+                ))}
+              </Select>
+              {formik.touched.categoryIds && formik.errors.categoryIds && (
+                <Typography color="error" variant="caption">
+                  {Array.isArray(formik.errors.categoryIds)
+                    ? formik.errors.categoryIds.join(', ')
+                    : typeof formik.errors.categoryIds === 'object'
+                      ? JSON.stringify(formik.errors.categoryIds)
+                      : String(formik.errors.categoryIds)}
+                </Typography>
+              )}
+            </FormControl>
+
+            <FormControl fullWidth margin="normal" error={formik.touched.actorIds && Boolean(formik.errors.actorIds)}>
+              <InputLabel>{t('movies.actors')}</InputLabel>
+              <Select
+                name="actorIds"
+                label={t('movies.actors')}
+                multiple
+                value={formik.values.actorIds}
+                onChange={formik.handleChange}
+                renderValue={(selected) =>
+                  actors
+                    .filter((actor: any) => selected.includes(actor.id))
+                    .map((actor: any) => actor.name)
+                    .join(', ')
+                }
+              >
+                {actors.map((actor: any) => (
+                  <MenuItem key={actor.id} value={actor.id}>
+                    {actor.name}
+                  </MenuItem>
+                ))}
+              </Select>
+              {formik.touched.actorIds && formik.errors.actorIds && (
+                <Typography color="error" variant="caption">
+                  {Array.isArray(formik.errors.actorIds)
+                    ? formik.errors.actorIds.join(', ')
+                    : typeof formik.errors.actorIds === 'object'
+                      ? JSON.stringify(formik.errors.actorIds)
+                      : String(formik.errors.actorIds)}
+                </Typography>
+              )}
+            </FormControl>
           </Grid>
           
           <Grid item xs={12} md={4}>
@@ -240,19 +418,57 @@ const MovieForm: React.FC<MovieFormProps> = ({ movie, onSave, onCancel }) => {
                   {t('movies.uploadPoster')}
                 </Button>
               </label>
-              
-              {formik.values.posterUrl && !selectedFile && (
-                <TextField
-                  fullWidth
-                  margin="normal"
-                  size="small"
-                  label={t('movies.posterUrl')}
-                  name="posterUrl"
-                  value={formik.values.posterUrl}
-                  onChange={formik.handleChange}
-                  error={formik.touched.posterUrl && Boolean(formik.errors.posterUrl)}
-                  helperText={formik.touched.posterUrl && formik.errors.posterUrl}
-                />
+            </Box>
+
+            <Box sx={{ border: '1px dashed grey', borderRadius: 1, p: 2, textAlign: 'center', mb: 2 }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Ảnh nhỏ (Small Poster)
+              </Typography>
+              {smallImgPreview && (
+                <Box sx={{ mb: 1 }}>
+                  <img src={smallImgPreview} alt="Small Poster" style={{ maxWidth: '100%', maxHeight: 120 }} />
+                </Box>
+              )}
+              <input
+                accept="image/*"
+                id="small-img-upload"
+                type="file"
+                style={{ display: 'none' }}
+                onChange={handleSmallImgChange}
+              />
+              <label htmlFor="small-img-upload">
+                <Button variant="outlined" component="span" fullWidth>
+                  Chọn ảnh nhỏ
+                </Button>
+              </label>
+              {formik.touched.smallImgUrlFile && formik.errors.smallImgUrlFile && (
+                <Typography color="error" variant="caption">{formik.errors.smallImgUrlFile}</Typography>
+              )}
+            </Box>
+
+            <Box sx={{ border: '1px dashed grey', borderRadius: 1, p: 2, textAlign: 'center' }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Ảnh lớn (Big Poster)
+              </Typography>
+              {bigImgPreview && (
+                <Box sx={{ mb: 1 }}>
+                  <img src={bigImgPreview} alt="Big Poster" style={{ maxWidth: '100%', maxHeight: 120 }} />
+                </Box>
+              )}
+              <input
+                accept="image/*"
+                id="big-img-upload"
+                type="file"
+                style={{ display: 'none' }}
+                onChange={handleBigImgChange}
+              />
+              <label htmlFor="big-img-upload">
+                <Button variant="outlined" component="span" fullWidth>
+                  Chọn ảnh lớn
+                </Button>
+              </label>
+              {formik.touched.bigImgUrlFile && formik.errors.bigImgUrlFile && (
+                <Typography color="error" variant="caption">{formik.errors.bigImgUrlFile}</Typography>
               )}
             </Box>
           </Grid>

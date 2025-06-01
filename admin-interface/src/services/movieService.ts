@@ -767,4 +767,23 @@ export const submitReview = async (movieId: string, rating: number, comment: str
     }
     throw error; // Re-throw the error to be caught by useMutation in the component
   }
+};
+
+export const createMovie = async (formData: FormData) => {
+  const response = await axios.post(`/movie`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return response.data;
+};
+
+export const deleteMovie = async (id: string | number) => {
+  const response = await axios.delete(`/movie/${id}`);
+  return response.data;
+};
+
+export const unactiveMovie = async (id: string | number) => {
+  const response = await axios.put(`/movie/${id}`);
+  return response.data;
 }; 

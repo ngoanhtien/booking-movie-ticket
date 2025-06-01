@@ -111,7 +111,7 @@ const MovieFormWrapper: React.FC = () => {
     }
   });
 
-  const handleSave = (formData: MovieFormData) => {
+  const handleSave = (formData: any) => {
     if (isEditMode && id) {
       updateMutation.mutate({ id, data: formData });
     } else {

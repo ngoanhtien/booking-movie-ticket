@@ -16,9 +16,10 @@ import { useTranslation } from 'react-i18next';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import RestoreIcon from '@mui/icons-material/Restore';
 import MovieForm from './MovieForm';
 import { Movie, MovieFormData } from '../../types';
-import { fetchMovies, uploadMovieImage } from '../../services/movieService';
+import { fetchMovies, uploadMovieImage, createMovie, deleteMovie, unactiveMovie } from '../../services/movieService';
 import { useQuery } from '@tanstack/react-query';
 
 // Define response interface
@@ -108,13 +109,23 @@ const MovieManagement: React.FC = () => {
           >
             <EditIcon />
           </IconButton>
-          <IconButton
-            color="error"
-            onClick={() => handleDelete(params.row.id)}
-            size="small"
-          >
-            <DeleteIcon />
-          </IconButton>
+          {(params.row.status === 'ACTIVE' || params.row.status === 'SHOWING') ? (
+            <IconButton
+              color="error"
+              onClick={() => handleDelete(params.row.id, params.row.status)}
+              size="small"
+            >
+              <DeleteIcon />
+            </IconButton>
+          ) : (
+            <IconButton
+              color="success"
+              onClick={() => handleDelete(params.row.id, params.row.status)}
+              size="small"
+            >
+              <RestoreIcon />
+            </IconButton>
+          )}
         </Box>
       ),
     },
@@ -130,14 +141,19 @@ const MovieManagement: React.FC = () => {
     setOpen(true);
   };
 
-  const handleDelete = (id: number) => {
-    // TODO: Implement delete functionality using API call
-    console.log('Delete movie:', id);
-    setSnackbar({
-      open: true,
-      message: t('movies.deleteNotImplemented', 'Delete functionality not yet implemented'),
-      severity: 'info'
-    });
+  const handleDelete = async (id: number, status: string) => {
+    try {
+      if (status === 'ACTIVE' || status === 'SHOWING') {
+        await deleteMovie(id);
+        setSnackbar({ open: true, message: 'Xóa phim thành công!', severity: 'success' });
+      } else {
+        await unactiveMovie(id);
+        setSnackbar({ open: true, message: 'Khôi phục phim thành công!', severity: 'success' });
+      }
+      refetch();
+    } catch (error) {
+      setSnackbar({ open: true, message: 'Có lỗi xảy ra!', severity: 'error' });
+    }
   };
 
   const handleClose = () => {
@@ -145,59 +161,24 @@ const MovieManagement: React.FC = () => {
     setSelectedMovie(null);
   };
 
-  const handleSave = async (formData: MovieFormData) => {
+  const handleSave = async (formData: FormData) => {
     try {
-      // Chuyển đổi formData.releaseDate từ Date sang string
-      const movieToSave = {
-        id: selectedMovie?.id, // Include the ID for updates
-        title: formData.title,
-        description: formData.description,
-        duration: formData.duration,
-        releaseDate: formData.releaseDate.toISOString().split('T')[0],
-        status: formData.status,
-        posterUrl: formData.posterUrl || '',
-      };
-      
-      console.log('Saving movie:', movieToSave);
-      
-      // Giả lập API call để lưu phim, trả về ID (cần thay bằng API thực tế)
-      // API có thể là axios.post('/movie', movieToSave) hoặc axios.put('/movie', movieToSave)
-      const savedMovieId = selectedMovie?.id || Math.floor(Math.random() * 1000) + 1; // Mô phỏng ID từ API
-      
-      // Nếu có file ảnh, upload lên server
-      if (formData.posterFile) {
-        console.log(`Uploading image for movie ID: ${savedMovieId}`);
-        try {
-          // Upload ảnh nhỏ (small)
-          const imageUrl = await uploadMovieImage(savedMovieId, formData.posterFile, 'small');
-          console.log('Uploaded small image URL:', imageUrl);
-          
-          // Nếu muốn upload cả ảnh lớn (large) với cùng file
-          // const largeImageUrl = await uploadMovieImage(savedMovieId, formData.posterFile, 'large');
-          // console.log('Uploaded large image URL:', largeImageUrl);
-        } catch (error) {
-          console.error('Error uploading image:', error);
-          setSnackbar({
-            open: true,
-            message: t('movies.imageUploadError', 'Failed to upload movie image'),
-            severity: 'error'
-          });
-        }
+      if (!selectedMovie) {
+        // Tạo mới phim
+        await createMovie(formData);
+      } else {
+        // TODO: Gọi API update phim nếu có
+        // await updateMovie(selectedMovie.id, formData);
+        console.log('Update movie (chưa triển khai)', Array.from(formData.entries()));
       }
-      
-      // Đóng dialog
       handleClose();
-      
-      // Hiển thị thông báo thành công
       setSnackbar({
         open: true,
-        message: selectedMovie 
-          ? t('movies.updateSuccess', { title: formData.title })
-          : t('movies.addSuccess', { title: formData.title }),
+        message: selectedMovie
+          ? t('movies.updateSuccess', { title: formData.get('name') })
+          : t('movies.addSuccess', { title: formData.get('name') }),
         severity: 'success'
       });
-      
-      // Refresh danh sách phim
       refetch();
     } catch (error) {
       console.error('Error saving movie:', error);
