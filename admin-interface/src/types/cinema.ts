@@ -15,6 +15,6 @@ export interface CinemaFormData {
   name: string;
   hotline: string;
   description: string;
-  logoUrl?: File;
+  logoUrl?: File | string;
   address: string;
 } 

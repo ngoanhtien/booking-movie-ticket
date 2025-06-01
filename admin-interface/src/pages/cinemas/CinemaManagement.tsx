@@ -14,6 +14,7 @@ import {
   Snackbar,
   Alert,
   Avatar,
+  CircularProgress,
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +54,10 @@ const CinemaManagement: React.FC = () => {
     message: '',
     severity: 'success' as 'success' | 'error',
   });
+  const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 5 });
+  const [totalCount, setTotalCount] = useState(0);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const formik = useFormik<CinemaFormData>({
     initialValues: {
@@ -60,26 +65,35 @@ const CinemaManagement: React.FC = () => {
       hotline: '',
       description: '',
       address: '',
+      logoUrl: undefined,
     },
     validationSchema,
     onSubmit: async (values) => {
       try {
+        setLoading(true);
         const formData = new FormData();
-        Object.entries(values).forEach(([key, value]) => {
-          if (value !== undefined) {
-            formData.append(key, value);
-          }
-        });
-
+        formData.append('name', values.name);
+        formData.append('hotline', values.hotline);
+        formData.append('description', values.description);
+        formData.append('address', values.address);
         if (selectedCinema) {
-          await axios.put(`/api/cinema`, formData);
+          formData.append('id', String(selectedCinema.id));
+          if (typeof values.logoUrl === 'string') {
+            formData.append('logoUrl', values.logoUrl);
+          } else {
+            formData.append('logoFile', values.logoUrl as any);
+          }
+          await axios.put(`/cinema`, formData);
           setSnackbar({
             open: true,
             message: 'Cập nhật rạp chiếu phim thành công',
             severity: 'success',
           });
         } else {
-          await axios.post(`/api/cinema`, formData);
+          if (values.logoUrl && values.logoUrl instanceof File) {
+            formData.append('logoFile', values.logoUrl);
+          }
+          await axios.post(`/cinema`, formData);
           setSnackbar({
             open: true,
             message: 'Thêm rạp chiếu phim thành công',
@@ -87,37 +101,46 @@ const CinemaManagement: React.FC = () => {
           });
         }
         handleCloseDialog();
-        fetchCinemas();
+        fetchCinemas(paginationModel.page, paginationModel.pageSize);
       } catch (error) {
         setSnackbar({
           open: true,
           message: 'Có lỗi xảy ra',
           severity: 'error',
         });
+      } finally {
+        setLoading(false);
       }
     },
   });
 
-  const fetchCinemas = async () => {
+  const fetchCinemas = async (page = 0, size = 5) => {
     try {
-      const response = await axios.get('/cinema');
+      setLoading(true);
+      const response = await axios.get('/cinema', {
+        params: { page, size }
+      });
       setCinemas(response.data.result.content);
+      setTotalCount(response.data.result.totalElements || response.data.result.total || 0);
     } catch (error) {
       setSnackbar({
         open: true,
         message: 'Không thể tải danh sách rạp chiếu phim',
         severity: 'error',
       });
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCinemas();
-  }, []);
+    fetchCinemas(paginationModel.page, paginationModel.pageSize);
+  }, [paginationModel]);
 
   const handleAdd = () => {
     setSelectedCinema(null);
     formik.resetForm();
+    setLogoPreview(null);
     setOpenDialog(true);
   };
 
@@ -129,12 +152,15 @@ const CinemaManagement: React.FC = () => {
       hotline: cinema.hotline,
       description: cinema.description || '',
       address: cinema.address,
+      logoUrl: cinema.logoUrl || undefined,
     });
+    setLogoPreview(cinema.logoUrl || null);
     setOpenDialog(true);
   };
 
   const handleDelete = async (id: string | number, isDeleted: boolean) => {
     try {
+      setLoading(true);
       if (!isDeleted) {
         await deleteCinema(id);
         setSnackbar({ open: true, message: 'Xóa rạp thành công!', severity: 'success' });
@@ -142,9 +168,11 @@ const CinemaManagement: React.FC = () => {
         await unactiveCinema(id);
         setSnackbar({ open: true, message: 'Khôi phục rạp thành công!', severity: 'success' });
       }
-      fetchCinemas();
+      fetchCinemas(paginationModel.page, paginationModel.pageSize);
     } catch (error) {
       setSnackbar({ open: true, message: 'Có lỗi xảy ra!', severity: 'error' });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -152,6 +180,7 @@ const CinemaManagement: React.FC = () => {
     setOpenDialog(false);
     setSelectedCinema(null);
     formik.resetForm();
+    setLogoPreview(null);
   };
 
   const columns: GridColDef[] = [
@@ -234,14 +263,38 @@ const CinemaManagement: React.FC = () => {
         </Grid>
       </Paper>
       <Paper sx={{ p: 2 }}>
-        <div style={{ height: 400, width: '100%' }}>
+        <div style={{ position: 'relative', width: '100%' }}>
           <DataGrid
             rows={cinemas}
             columns={columns}
             getRowId={(row) => row.id}
             autoHeight
+            rowCount={totalCount}
+            pagination
+            paginationMode="server"
+            paginationModel={paginationModel}
+            onPaginationModelChange={setPaginationModel}
             pageSizeOptions={[5, 10, 20]}
+            loading={loading}
           />
+          {loading && (
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                bgcolor: 'rgba(255,255,255,0.5)',
+                zIndex: 10,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          )}
         </div>
       </Paper>
 
@@ -249,7 +302,7 @@ const CinemaManagement: React.FC = () => {
         <DialogTitle>
           {selectedCinema ? 'Chỉnh sửa rạp chiếu phim' : 'Thêm rạp chiếu phim mới'}
         </DialogTitle>
-        <form onSubmit={formik.handleSubmit}>
+        <form onSubmit={formik.handleSubmit} style={{ position: 'relative' }}>
           <DialogContent>
             <Grid container spacing={2}>
               <Grid item xs={12}>
@@ -306,15 +359,39 @@ const CinemaManagement: React.FC = () => {
                     const file = event.currentTarget.files?.[0];
                     if (file) {
                       formik.setFieldValue('logoUrl', file);
+                      setLogoPreview(URL.createObjectURL(file));
                     }
                   }}
                 />
+                {logoPreview && (
+                  <Box mt={2}>
+                    <Avatar src={logoPreview} alt="Logo preview" variant="rounded" sx={{ width: 120, height: 120 }} />
+                  </Box>
+                )}
               </Grid>
             </Grid>
           </DialogContent>
+          {loading && (
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                bgcolor: 'rgba(255,255,255,0.5)',
+                zIndex: 1201,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          )}
           <DialogActions>
             <Button onClick={handleCloseDialog}>Hủy</Button>
-            <Button type="submit" variant="contained">
+            <Button type="submit" variant="contained" disabled={loading}>
               {selectedCinema ? 'Cập nhật' : 'Thêm mới'}
             </Button>
           </DialogActions>

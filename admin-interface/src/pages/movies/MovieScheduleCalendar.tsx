@@ -204,39 +204,30 @@ const MovieScheduleCalendar: React.FC = () => {
 
   // Handle clicking on a date to add a new event
   const handleDateClick = (arg: any) => {
-    // Only open dialog if cinema, movie, and room are selected
     if (selectedCinema && selectedMovie && selectedRoom) {
-      const clickedDate = moment(arg.date).format('YYYY-MM-DD');
+      const clickedDate = moment.tz(arg.date, timeZone).format('YYYY-MM-DD');
       setSelectedDate(clickedDate);
-      
-      // Default times: current time rounded to nearest half hour for start, and movie duration added for end
       const selectedMovieObj = movies.find(m => m.id === Number(selectedMovie));
-      
       if (selectedMovieObj) {
-        const now = moment(arg.date);
-        // Round to nearest half hour
+        const now = moment.tz(arg.date, timeZone);
         const minutes = Math.ceil(now.minutes() / 30) * 30;
         now.minutes(minutes % 60);
         now.hours(now.hours() + Math.floor(minutes / 60));
-        
         const startTimeStr = now.format('HH:mm');
         const endTimeStr = now.add(selectedMovieObj.duration, 'minutes').format('HH:mm');
-        
         setStartTime(startTimeStr);
         setEndTime(endTimeStr);
-        
         setCurrentEvent({
           id: `new-${Date.now()}`,
           title: `${selectedMovieObj.title}`,
-          start: `${clickedDate}T${startTimeStr}:00`,
-          end: `${clickedDate}T${endTimeStr}:00`,
+          start: moment.tz(`${clickedDate}T${startTimeStr}:00`, timeZone).format(),
+          end: moment.tz(`${clickedDate}T${endTimeStr}:00`, timeZone).format(),
           movieId: Number(selectedMovie),
           cinemaId: Number(selectedCinema),
           roomId: Number(selectedRoom),
           backgroundColor: getRandomColor(),
           borderColor: getRandomColor(true)
         });
-        
         setDialogOpen(true);
       }
     } else {
@@ -288,18 +279,14 @@ const MovieScheduleCalendar: React.FC = () => {
       alert(t('schedule.fillAllFields'));
       return;
     }
-
     const movieObj = movies.find(m => m.id === Number(selectedMovie));
     const roomObj = rooms.find(r => r.id === Number(selectedRoom));
-    
     if (!movieObj || !roomObj) {
       alert(t('schedule.selectionError'));
       return;
     }
-
-    const startDateTime = `${selectedDate}T${startTime}:00`;
-    const endDateTime = `${selectedDate}T${endTime}:00`;
-    
+    const startDateTime = moment.tz(`${selectedDate}T${startTime}:00`, timeZone).format();
+    const endDateTime = moment.tz(`${selectedDate}T${endTime}:00`, timeZone).format();
     const updatedEvent: ScheduleEvent = {
       ...currentEvent,
       title: `${movieObj.title} - ${roomObj.name}`,
@@ -314,16 +301,12 @@ const MovieScheduleCalendar: React.FC = () => {
         price: price
       }
     };
-    
-    // Check for existing event with ID, update if found, otherwise add new
     const eventExists = events.some(e => e.id === updatedEvent.id);
-    
     if (eventExists) {
       setEvents(events.map(e => e.id === updatedEvent.id ? updatedEvent : e));
     } else {
       setEvents([...events, updatedEvent]);
     }
-    
     setDialogOpen(false);
     resetForm();
   };
@@ -359,6 +342,42 @@ const MovieScheduleCalendar: React.FC = () => {
     const randomIndex = Math.floor(Math.random() * colors.length);
     return darker ? darkerColors[randomIndex] : colors[randomIndex];
   };
+
+  // Handle selecting a time range (drag to select)
+  const handleSelect = (arg: any) => {
+    if (selectedCinema && selectedMovie && selectedRoom) {
+      const start = moment.tz(arg.start, timeZone);
+      const end = moment.tz(arg.end, timeZone);
+      setSelectedDate(start.format('YYYY-MM-DD'));
+      setStartTime(start.format('HH:mm'));
+      setEndTime(end.format('HH:mm'));
+      setCurrentEvent({
+        id: `new-${Date.now()}`,
+        title: movies.find(m => m.id === Number(selectedMovie))?.title || '',
+        start: start.format(),
+        end: end.format(),
+        movieId: Number(selectedMovie),
+        cinemaId: Number(selectedCinema),
+        roomId: Number(selectedRoom),
+        backgroundColor: getRandomColor(),
+        borderColor: getRandomColor(true)
+      });
+      setDialogOpen(true);
+    } else {
+      alert(t('schedule.selectCinemaMovieRoom'));
+    }
+  };
+
+  // Khi mở dialog, luôn set lại startTime, endTime, selectedDate từ currentEvent nếu có
+  useEffect(() => {
+    if (dialogOpen && currentEvent) {
+      const start = moment.tz(currentEvent.start, timeZone);
+      const end = moment.tz(currentEvent.end, timeZone);
+      setSelectedDate(start.format('YYYY-MM-DD'));
+      setStartTime(start.format('HH:mm'));
+      setEndTime(end.format('HH:mm'));
+    }
+  }, [dialogOpen, currentEvent, timeZone]);
 
   return (
     <Container>
@@ -414,25 +433,6 @@ const MovieScheduleCalendar: React.FC = () => {
               </Select>
             </FormControl>
           </Grid>
-          
-          <Grid item xs={12} md={3}>
-            <FormControl fullWidth>
-              <InputLabel id="timezone-select-label">{t('schedule.timezone')}</InputLabel>
-              <Select
-                labelId="timezone-select-label"
-                value={timeZone}
-                onChange={handleTimezoneChange}
-                label={t('schedule.timezone')}
-              >
-                <MenuItem value="Asia/Ho_Chi_Minh">Vietnam (GMT+7)</MenuItem>
-                <MenuItem value="Asia/Bangkok">Bangkok (GMT+7)</MenuItem>
-                <MenuItem value="Asia/Singapore">Singapore (GMT+8)</MenuItem>
-                <MenuItem value="Asia/Tokyo">Tokyo (GMT+9)</MenuItem>
-                <MenuItem value="Europe/London">London (GMT+0/+1)</MenuItem>
-                <MenuItem value="America/New_York">New York (GMT-5/-4)</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
         </Grid>
         
         <Box sx={{ height: 'calc(100vh - 300px)', minHeight: '500px' }}>
@@ -456,6 +456,7 @@ const MovieScheduleCalendar: React.FC = () => {
             slotDuration="00:30:00"
             dateClick={handleDateClick}
             eventClick={handleEventClick}
+            select={handleSelect}
             eventTimeFormat={{
               hour: '2-digit',
               minute: '2-digit',
