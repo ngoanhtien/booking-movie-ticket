@@ -94,7 +94,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'cgvbatrieu@cgv.vn',
     openingHours: '9:00 - 22:30',
     parkingAvailable: true,
-    imageUrl: 'https://www.cgv.vn/media/site/cache/3/980x415/top_images/2023/02/cgvbtrieu_1.png',
+    imageUrl: 'https://iguov8nhvyobj.vcdn.cloud/media/site/cache/3/980x415/b58515f018eb873dafa430b6f9ae0c1e/b/t/bth_3355_2.jpg',
     mapUrl: 'https://maps.google.com/maps?q=21.0118,105.8489',
     description: 'Rạp CGV tại Vincom Center Bà Triệu là một trong những rạp chiếu phim hiện đại và sang trọng tại Hà Nội, với nhiều phòng chiếu chất lượng cao và không gian thoải mái.'
   },
@@ -110,7 +110,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'cgvhadong@cgv.vn',
     openingHours: '10:00 - 22:00',
     parkingAvailable: true,
-    imageUrl: 'https://www.cgv.vn/media/site/cache/3/980x415/top_images/2022/12/cgvaeonhadong.png',
+    imageUrl: 'https://aeonmall-hadong.com.vn/wp-content/uploads/2019/11/dsc01927-750x468.jpg',
     mapUrl: 'https://maps.google.com/maps?q=20.9867,105.7525',
     description: 'Rạp CGV tại AEON Mall Hà Đông là một trong những rạp chiếu phim lớn nhất khu vực phía Tây Hà Nội, với không gian rộng rãi và nhiều tiện ích mua sắm xung quanh.'
   },
@@ -126,7 +126,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'info@lottecinemalm72.vn',
     openingHours: '9:00 - 23:00',
     parkingAvailable: true,
-    imageUrl: 'https://lotte.vn/Content/images/thumbnail/Keangnam2.jpg',
+    imageUrl: 'https://www.wonderlandvietnam.com.vn/image/catalog/land/lotte-cinema-keangnam.jpg',
     mapUrl: 'https://maps.google.com/maps?q=21.0167,105.7833',
     description: 'Lotte Cinema tại Landmark 72 là rạp chiếu phim cao nhất Hà Nội, nằm trong tòa nhà cao nhất Việt Nam, với công nghệ chiếu phim hiện đại và phòng chiếu VIP.'
   },
@@ -142,7 +142,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'cskh@bhdstar.vn',
     openingHours: '8:00 - 23:00',
     parkingAvailable: true,
-    imageUrl: 'https://www.bhdstar.vn/wp-content/uploads/2018/07/BHD-Star-Pham-Ngoc-Thach-4.jpg',
+    imageUrl: 'https://cdn.xanhsm.com/2025/02/c912bcdc-bhd-star-vincom-pham-ngoc-thach-thumb.jpg',
     mapUrl: 'https://maps.google.com/maps?q=21.0060,105.8338',
     description: 'BHD Star Phạm Ngọc Thạch là rạp chiếu phim sang trọng với thiết kế độc đáo và hiện đại, nằm ở khu vực trung tâm của Hà Nội.'
   },
@@ -158,7 +158,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'info@betacinemas.vn',
     openingHours: '9:30 - 22:00',
     parkingAvailable: true,
-    imageUrl: 'https://betacinemas.vn/Assets/Images/rap/betagoldenpalace.jpg',
+    imageUrl: 'https://rapchieuphim.com/photos/3/rap-Beta-Cineplex-my-dinh.jpg',
     mapUrl: 'https://maps.google.com/maps?q=21.0100,105.7733',
     description: 'Beta Cinemas Mỹ Đình là rạp chiếu phim với giá vé hợp lý và chất lượng phục vụ tốt, phù hợp cho mọi đối tượng khán giả.'
   },
@@ -174,7 +174,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'cgvtrangtien@cgv.vn',
     openingHours: '9:00 - 22:30',
     parkingAvailable: true,
-    imageUrl: 'https://www.cgv.vn/media/site/cache/3/980x415/top_images/2022/12/cgvtrangtien.jpg',
+    imageUrl: 'https://evgroup.vn/wp-content/uploads/2021/01/EV_CGV-Tr%C3%A0ng-Ti%E1%BB%81n-Plaza.png',
     mapUrl: 'https://maps.google.com/maps?q=21.0250,105.8530',
     description: 'CGV Tràng Tiền Plaza là rạp chiếu phim cao cấp nằm trong trung tâm thương mại sang trọng bậc nhất Hà Nội, với vị trí đắc địa tại khu vực Hồ Gươm.'
   },
@@ -190,7 +190,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'cgvhoguom@cgv.vn',
     openingHours: '9:00 - 22:00',
     parkingAvailable: true,
-    imageUrl: 'https://www.cgv.vn/media/site/cache/3/980x415/top_images/2022/12/cgvhoguomplaza.jpg',
+    imageUrl: 'https://cdn1z.reatimes.vn/zoom/537_336/mediav2/media_old/media/uploaded/18/2017/02/12/cgv-635923438156658425.jpg',
     mapUrl: 'https://maps.google.com/maps?q=20.9800,105.7870',
     description: 'CGV Hồ Gươm Plaza là rạp chiếu phim hiện đại tại khu vực phía Tây Hà Nội, nằm trong trung tâm thương mại sầm uất với nhiều tiện ích.'
   },
@@ -206,7 +206,7 @@ const mockTheaterLocations: TheaterLocation[] = [
     email: 'info@lottecimematl.vn',
     openingHours: '8:30 - 22:30',
     parkingAvailable: true,
-    imageUrl: 'https://lotte.vn/Content/images/thumbnail/Thanglong.jpg',
+    imageUrl: 'https://rapchieuphim.com/photos/3/rap-lotte-cinema-thang-long.jpg',
     mapUrl: 'https://maps.google.com/maps?q=21.0070,105.8000',
     description: 'Lotte Cinema Thăng Long là rạp chiếu phim thuận tiện nằm trong trung tâm thương mại Big C, với đầy đủ tiện ích mua sắm và ăn uống xung quanh.'
   }

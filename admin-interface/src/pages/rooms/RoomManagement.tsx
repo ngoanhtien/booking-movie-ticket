@@ -60,10 +60,11 @@ interface Room {
 
 // Define the SeatType enum
 enum SeatType {
-  Standard = "STANDARD",
+  Standard = "NORMAL",
   VIP = "VIP",
-  Couple = "COUPLE",
-  Disabled = "DISABLED",
+  Couple = "DOUBLE",
+  Disabled = "HIDDEN",
+  Broken = "BROKEN",
 }
 
 // Define the Seat type
@@ -110,7 +111,7 @@ const mockTheaters = [
 ];
 
 // Room types
-const roomTypes = ["2D", "3D", "4D", "IMAX", "VIP", "PREMIUM"];
+const roomTypes = ["IMAX", "STANDARD", "THREE_D"];
 
 // Status options
 const statusOptions = [
@@ -119,12 +120,14 @@ const statusOptions = [
   { value: "INACTIVE", label: "Không hoạt động" },
 ];
 
-// Seat type options
+// Seat type options: DOUBLE, HIDDEN, VIP, NORMAL, BROKEN
+
 const seatTypeOptions = [
-  { value: SeatType.Standard, label: "Standard", color: "#2196f3" },
+  { value: SeatType.Standard, label: "Normal", color: "#2196f3" },
   { value: SeatType.VIP, label: "VIP", color: "#9c27b0" },
-  { value: SeatType.Couple, label: "Couple", color: "#e91e63" },
-  { value: SeatType.Disabled, label: "Disabled", color: "#9e9e9e" },
+  { value: SeatType.Couple, label: "Double", color: "#e91e63" },
+  { value: SeatType.Disabled, label: "Hidden", color: "#9e9e9e" },
+  { value: SeatType.Broken, label: "Broken", color: "#FFD080" },
 ];
 
 // Tab Panel component
@@ -199,9 +202,6 @@ const RoomManagement: React.FC = () => {
   const validationSchema = Yup.object({
     name: Yup.string().required("Tên phòng là bắt buộc"),
     theaterId: Yup.string().required("Vui lòng chọn rạp"),
-    capacity: Yup.number()
-      .required("Số lượng ghế là bắt buộc")
-      .positive("Số lượng ghế phải là số dương"),
     seatRows: Yup.number()
       .required("Số hàng là bắt buộc")
       .positive("Số hàng phải là số dương")
@@ -276,22 +276,22 @@ const RoomManagement: React.FC = () => {
   // Handle opening the edit dialog
   const handleEditClick = (id: string) => {
     setDialogType("edit");
-    const roomToEdit = rooms.find((room) => room.id === id);
+    const roomToEdit: any = rooms.find((room) => room.id === id);
     console.log(roomToEdit);
     if (roomToEdit) {
       formik.setValues({
         id: roomToEdit.id || "",
         name: roomToEdit.name || "",
-        theaterId: roomToEdit.theaterId || "",
+        theaterId: roomToEdit.branchId || "",
         capacity: roomToEdit.capacity || 0,
-        seatRows: roomToEdit.seatRows || 8,
+        seatRows: roomToEdit.seatRowNumbers || 8,
         seatColumns: roomToEdit.seatColumns || 12,
         roomType: roomToEdit.roomType || "",
         status: roomToEdit.status || "ACTIVE",
         seatType: roomToEdit.seatType || SeatType.Standard,
       });
       setSeatLayout(generateDefaultSeatLayout(
-        Math.min(roomToEdit.seatRows, 8),
+        Math.min(roomToEdit.seatRowNumbers, 8),
         Math.min(roomToEdit.seatColumns, 12)
       ));
     }
@@ -603,22 +603,24 @@ const RoomManagement: React.FC = () => {
     );
   };
 
+  // Fetch rooms function (move above handleUpdateRoom for scope)
+  const fetchRooms = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get("/room");
+      setRooms(response.data.result.content || []);
+    } catch (error) {
+      setSnackbar({
+        open: true,
+        message: "Không thể tải danh sách phòng chiếu",
+        severity: "error",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchRooms = async () => {
-      try {
-        setLoading(true);
-        const response = await axios.get("/room");
-        setRooms(response.data.result.content || []);
-      } catch (error) {
-        setSnackbar({
-          open: true,
-          message: "Không thể tải danh sách phòng chiếu",
-          severity: "error",
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchRooms();
   }, []);
 
@@ -626,11 +628,12 @@ const RoomManagement: React.FC = () => {
   const getCustomSeatsFromLayout = (layout: Seat[][]) => {
     const maxRows = 8;
     const maxCols = 12;
-    const seatTypeMap: Record<SeatType, string> = {
-      [SeatType.Standard]: 'STANDARD',
+    const seatTypeMap: any = {
+      [SeatType.Standard]: 'NORMAL',
       [SeatType.VIP]: 'VIP',
       [SeatType.Couple]: 'DOUBLE',
       [SeatType.Disabled]: 'HIDDEN',
+      [SeatType.Broken]: 'BROKEN',
     };
     const limitedLayout = layout.slice(0, maxRows).map(row => row.slice(0, maxCols));
     const customSeats = [];
@@ -683,7 +686,7 @@ const RoomManagement: React.FC = () => {
       const customSeats = getCustomSeatsFromLayout(seatLayout);
       const payload = {
         name: formik.values.name,
-        seatNumbers: formik.values.capacity,
+        seatNumbers: 1,
         screenSize: 'MEDIUM', // You may want to add a field for this
         roomType: formik.values.roomType,
         seatRowNumbers: formik.values.seatRows,
@@ -691,7 +694,7 @@ const RoomManagement: React.FC = () => {
         aislePosition: 6, // You may want to add a field for this
         aisleWidth: 2,    // You may want to add a field for this
         aisleHeight: 1,   // You may want to add a field for this
-        branchId: 1,      // You may want to add a field for this
+        branchId: formik.values.theaterId,      // You may want to add a field for this
         generateSeatsCompletedRequest: {
           customSeats,
         },
@@ -713,6 +716,40 @@ const RoomManagement: React.FC = () => {
       setTabValue(0);
     } catch (error) {
       setSnackbar({ open: true, message: 'Thêm phòng và ghế thất bại!', severity: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle 'Lưu' button in edit mode: call /room (PUT) API
+  const handleUpdateRoom = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      const payload = {
+        id: formik.values.id,
+        name: formik.values.name,
+        seatNumbers: 1,
+        screenSize: 'MEDIUM',
+        roomType: formik.values.roomType,
+      };
+      await axios.put(
+        '/room',
+        payload,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      setSnackbar({ open: true, message: 'Cập nhật phòng chiếu thành công!', severity: 'success' });
+      await fetchRooms();
+      setOpenDialog(false);
+      formik.resetForm();
+      setTabValue(0);
+    } catch (error) {
+      setSnackbar({ open: true, message: 'Cập nhật phòng chiếu thất bại!', severity: 'error' });
     } finally {
       setLoading(false);
     }
@@ -803,9 +840,10 @@ const RoomManagement: React.FC = () => {
               value={tabValue}
               onChange={handleTabChange}
               aria-label="room tabs"
+              TabIndicatorProps={dialogType === 'edit' ? { style: { display: 'none' } } : {}}
             >
               <Tab label="Room Properties" {...a11yProps(0)} />
-              <Tab label="Seat Layout" {...a11yProps(1)} />
+              <Tab label="Seat Layout" {...a11yProps(1)} disabled={dialogType === 'edit'} />
             </Tabs>
           </Box>
 
@@ -884,22 +922,6 @@ const RoomManagement: React.FC = () => {
                     inputProps={{ min: 1, max: 12 }}
                   />
                 </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
-                    label="Sức chứa (ghế)"
-                    name="capacity"
-                    type="number"
-                    value={formik.values.capacity}
-                    onChange={formik.handleChange}
-                    error={
-                      formik.touched.capacity && Boolean(formik.errors.capacity)
-                    }
-                    helperText={
-                      formik.touched.capacity && formik.errors.capacity
-                    }
-                  />
-                </Grid>
                 <Grid item xs={12} md={6}>
                   <FormControl fullWidth>
                     <InputLabel>Loại phòng</InputLabel>
@@ -969,18 +991,32 @@ const RoomManagement: React.FC = () => {
               padding: "10px",
             }}
           >
-            <Button onClick={handleCreateSeatsTab} variant="contained" disabled={tabValue !== 0}>
+            <Button
+              onClick={handleCreateSeatsTab}
+              variant="contained"
+              disabled={tabValue !== 0 || dialogType === 'edit'}
+            >
               Tạo ghế
             </Button>
             <div style={{ display: "flex", gap: "10px" }}>
               <Button onClick={handleCloseDialog}>Hủy</Button>
-              <Button
-                onClick={handleAddRoomWithSeats}
-                variant="contained"
-                disabled={tabValue !== 1}
-              >
-                {dialogType === "add" ? "Thêm" : "Lưu"}
-              </Button>
+              {dialogType === 'add' ? (
+                <Button
+                  onClick={handleAddRoomWithSeats}
+                  variant="contained"
+                  disabled={tabValue !== 1}
+                >
+                  Thêm
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleUpdateRoom}
+                  variant="contained"
+                  disabled={tabValue !== 0}
+                >
+                  Lưu
+                </Button>
+              )}
             </div>
           </div>
         </DialogActions>
