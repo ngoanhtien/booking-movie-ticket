@@ -33,11 +33,13 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import BusinessIcon from '@mui/icons-material/Business';
 import ChairIcon from '@mui/icons-material/Chair';
 import LocalMoviesIcon from '@mui/icons-material/LocalMovies';
+import RestoreIcon from '@mui/icons-material/Restore';
 import { Theater, TheaterFormData } from '../../types/theater';
 import { Cinema } from '../../types/cinema';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import axios from 'axios';
+import CircularProgress from '@mui/material/CircularProgress';
 
 const validationSchema = Yup.object({
   name: Yup.string()
@@ -181,12 +183,14 @@ const TheaterManagement: React.FC = () => {
     message: '',
     severity: 'success' as 'success' | 'error',
   });
+  const [loading, setLoading] = useState(false);
 
   const formik = useFormik<TheaterFormData>({
     initialValues: {
       name: '',
       cinemaId: 0,
       address: '',
+      hotline: '',
       capacity: 100,
       numberOfRooms: 5,
       status: 'ACTIVE',
@@ -196,91 +200,43 @@ const TheaterManagement: React.FC = () => {
     onSubmit: async (values) => {
       try {
         const formData = new FormData();
-        Object.entries(values).forEach(([key, value]) => {
-          if (value !== undefined) {
-            formData.append(key, value.toString());
-          }
-        });
-
-        if (values.imageUrl && values.imageUrl instanceof File) {
-          formData.append('imageUrl', values.imageUrl);
-        }
-
-        // Simulate API call - replace with actual API calls in production
+        formData.append('name', values.name);
+        formData.append('address', values.address);
+        formData.append('hotline', values.hotline || '');
+        formData.append('description', values.description || '');
+        formData.append('cinemaId', String(values.cinemaId));
         if (selectedTheater) {
-          // Update existing theater - In production, use axios instead of mocking
-          // await axios.put(`/api/theaters/${selectedTheater.id}`, formData);
-          
-          // Mock update for development
-          const updatedTheaters = theaters.map(theater => {
-            if (theater.id === selectedTheater.id) {
-              // Create a new theater object with the correct type for imageUrl
-              const updatedTheater: Theater = {
-                ...theater,
-                name: values.name,
-                cinemaId: values.cinemaId,
-                cinemaName: cinemas.find(c => c.id === values.cinemaId)?.name,
-                address: values.address,
-                capacity: values.capacity,
-                numberOfRooms: values.numberOfRooms,
-                status: values.status,
-                description: values.description,
-                // Handle imageUrl - in a real scenario, this would be a URL returned from the server
-                imageUrl: values.imageUrl instanceof File 
-                  ? URL.createObjectURL(values.imageUrl)  // Create a temporary object URL for display
-                  : values.imageUrl as string | undefined,
-                updatedAt: new Date().toISOString().split('T')[0]
-              };
-              return updatedTheater;
-            }
-            return theater;
+          // Update branch
+          setLoading(true);
+          formData.append('id', String(selectedTheater.id));
+          if (values.imageUrl && typeof values.imageUrl === 'string') {
+            formData.append('imageUrl', values.imageUrl);
+          } else if (values.imageUrl && values.imageUrl instanceof File) {
+            formData.append('imageFile', values.imageUrl);
+          }
+          await axios.put('/branch', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
           });
-          
-          setTheaters(updatedTheaters);
-          
-          setSnackbar({
-            open: true,
-            message: 'Cập nhật cụm rạp thành công',
-            severity: 'success',
-          });
+          setSnackbar({ open: true, message: 'Cập nhật cụm rạp thành công', severity: 'success' });
+          fetchTheaters();
         } else {
-          // Create new theater - In production, use axios instead of mocking
-          // await axios.post('/api/theaters', formData);
-          
-          // Mock create for development - ensure imageUrl is string or undefined
-          const newTheater: Theater = {
-            id: Math.max(...theaters.map(t => t.id)) + 1,
-            name: values.name,
-            cinemaId: values.cinemaId,
-            cinemaName: cinemas.find(c => c.id === values.cinemaId)?.name,
-            address: values.address,
-            capacity: values.capacity,
-            numberOfRooms: values.numberOfRooms,
-            status: values.status,
-            description: values.description,
-            // Handle imageUrl - in a real scenario, this would be a URL returned from the server
-            imageUrl: values.imageUrl instanceof File 
-              ? URL.createObjectURL(values.imageUrl)  // Create a temporary object URL for display
-              : values.imageUrl as string | undefined,
-            createdAt: new Date().toISOString().split('T')[0],
-            updatedAt: new Date().toISOString().split('T')[0]
-          };
-          
-          setTheaters([...theaters, newTheater]);
-          
-          setSnackbar({
-            open: true,
-            message: 'Thêm cụm rạp thành công',
-            severity: 'success',
+          // Tạo mới branch
+          setLoading(true);
+          await axios.post('/branch', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
           });
+          setSnackbar({ open: true, message: 'Thêm cụm rạp thành công', severity: 'success' });
+          fetchTheaters();
         }
         handleCloseDialog();
       } catch (error) {
         setSnackbar({
           open: true,
-          message: 'Có lỗi xảy ra',
+          message: 'Có lỗi xảy ra khi tạo cụm rạp',
           severity: 'error',
         });
+      } finally {
+        setLoading(false);
       }
     },
   });
@@ -288,17 +244,32 @@ const TheaterManagement: React.FC = () => {
   // In production, replace this with actual API call
   const fetchTheaters = async () => {
     try {
-      // const response = await axios.get('/api/theaters');
-      // setTheaters(response.data);
-      
-      // Using mock data for development
-      setTheaters(MOCK_THEATERS);
+      setLoading(true);
+      const response = await axios.get('/branch');
+      const content = response.data?.result?.content || [];
+      const mapped = content.map((b: any) => ({
+        id: b.id,
+        name: b.name,
+        cinemaId: b.cinemaId,
+        cinemaName: b.cinemaName,
+        address: b.address,
+        hotline: b.hotline || '-',
+        description: b.description || '-',
+        imageUrl: b.imageUrl || '',
+        createdAt: b.createdAt ? b.createdAt.split('T')[0] : '-',
+        updatedAt: b.lastModifiedAt ? b.lastModifiedAt.split('T')[0] : '-',
+        isDeleted: b.isDeleted,
+      }));
+      setTheaters(mapped);
     } catch (error) {
       setSnackbar({
         open: true,
-        message: 'Không thể tải danh sách cụm rạp',
+        message: 'Không thể tải danh sách cụm rạp từ API, đang dùng dữ liệu mẫu',
         severity: 'error',
       });
+      setTheaters(MOCK_THEATERS);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -338,7 +309,17 @@ const TheaterManagement: React.FC = () => {
 
   const handleAdd = () => {
     setSelectedTheater(null);
-    formik.resetForm();
+    formik.setValues({
+      name: '',
+      cinemaId: 0,
+      address: '',
+      hotline: '',
+      capacity: 100,
+      numberOfRooms: 5,
+      status: 'ACTIVE',
+      description: '',
+      imageUrl: undefined,
+    });
     setOpenDialog(true);
   };
 
@@ -346,39 +327,34 @@ const TheaterManagement: React.FC = () => {
     setSelectedTheater(theater);
     formik.setValues({
       id: theater.id,
-      name: theater.name,
-      cinemaId: theater.cinemaId,
-      address: theater.address,
-      capacity: theater.capacity,
-      numberOfRooms: theater.numberOfRooms,
-      status: theater.status,
+      name: theater.name || '',
+      cinemaId: theater.cinemaId || 0,
+      address: theater.address || '',
+      hotline: (theater as any).hotline || '',
+      capacity: theater.capacity || 100,
+      numberOfRooms: theater.numberOfRooms || 5,
+      status: theater.status || 'ACTIVE',
       description: theater.description || '',
-      imageUrl: theater.imageUrl,
+      imageUrl: typeof theater.imageUrl === 'string' ? theater.imageUrl : undefined,
     });
     setOpenDialog(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa cụm rạp này?')) {
-      try {
-        // In production, use axios for API call
-        // await axios.delete(`/api/theaters/${id}`);
-        
-        // Mock delete for development
-        setTheaters(theaters.filter(theater => theater.id !== id));
-        
-        setSnackbar({
-          open: true,
-          message: 'Xóa cụm rạp thành công',
-          severity: 'success',
-        });
-      } catch (error) {
-        setSnackbar({
-          open: true,
-          message: 'Không thể xóa cụm rạp',
-          severity: 'error',
-        });
+  const handleDeleteOrRestore = async (id: number, isDeleted: boolean) => {
+    try {
+      setLoading(true);
+      if (!isDeleted) {
+        await axios.delete(`/branch/${id}`);
+        setSnackbar({ open: true, message: 'Xóa cụm rạp thành công!', severity: 'success' });
+      } else {
+        await axios.put(`/branch/${id}`);
+        setSnackbar({ open: true, message: 'Khôi phục cụm rạp thành công!', severity: 'success' });
       }
+      fetchTheaters();
+    } catch (error) {
+      setSnackbar({ open: true, message: 'Có lỗi xảy ra khi thao tác!', severity: 'error' });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -445,17 +421,6 @@ const TheaterManagement: React.FC = () => {
       )
     },
     { 
-      field: 'numberOfRooms', 
-      headerName: 'Số phòng', 
-      width: 100,
-      renderCell: (params) => (
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <LocalMoviesIcon sx={{ color: '#4caf50', mr: 0.5 }} fontSize="small" />
-          <Typography variant="body2">{params.value}</Typography>
-        </Box>
-      )
-    },
-    { 
       field: 'status', 
       headerName: 'Trạng thái', 
       width: 140,
@@ -467,27 +432,32 @@ const TheaterManagement: React.FC = () => {
       width: 130,
       renderCell: (params: GridRenderCellParams) => (
         <Stack direction="row" spacing={1}>
+          {params.row.isDeleted ? (
+            <IconButton
+              size="small"
+              onClick={() => handleDeleteOrRestore(params.row.id, true)}
+              color="success"
+              sx={{ bgcolor: 'rgba(56, 142, 60, 0.08)', '&:hover': { bgcolor: 'rgba(56, 142, 60, 0.16)' } }}
+            >
+              <RestoreIcon fontSize="small" />
+            </IconButton>
+          ) : (
+            <IconButton
+              size="small"
+              onClick={() => handleDeleteOrRestore(params.row.id, false)}
+              color="error"
+              sx={{ bgcolor: 'rgba(211, 47, 47, 0.08)', '&:hover': { bgcolor: 'rgba(211, 47, 47, 0.16)' } }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
           <IconButton
             size="small"
             onClick={() => handleEdit(params.row)}
             color="primary"
-            sx={{ 
-              bgcolor: 'rgba(25, 118, 210, 0.08)',
-              '&:hover': { bgcolor: 'rgba(25, 118, 210, 0.16)' }
-            }}
+            sx={{ bgcolor: 'rgba(25, 118, 210, 0.08)', '&:hover': { bgcolor: 'rgba(25, 118, 210, 0.16)' } }}
           >
             <EditIcon fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={() => handleDelete(params.row.id)}
-            color="error"
-            sx={{ 
-              bgcolor: 'rgba(211, 47, 47, 0.08)',
-              '&:hover': { bgcolor: 'rgba(211, 47, 47, 0.16)' }
-            }}
-          >
-            <DeleteIcon fontSize="small" />
           </IconButton>
         </Stack>
       ),
@@ -553,54 +523,6 @@ const TheaterManagement: React.FC = () => {
               alignItems: 'center'
             }}
           >
-            <Avatar sx={{ bgcolor: '#e8f5e9', color: '#4caf50', mr: 2 }}>
-              <LocalMoviesIcon />
-            </Avatar>
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary">
-                Tổng số phòng chiếu
-              </Typography>
-              <Typography variant="h5" fontWeight="600">
-                {theaters.reduce((sum, theater) => sum + theater.numberOfRooms, 0)}
-              </Typography>
-            </Box>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            elevation={0} 
-            sx={{ 
-              p: 2, 
-              borderRadius: 3, 
-              boxShadow: '0 4px 20px 0 rgba(0,0,0,0.05)',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-          >
-            <Avatar sx={{ bgcolor: '#fff3e0', color: '#ff9800', mr: 2 }}>
-              <ChairIcon />
-            </Avatar>
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary">
-                Tổng sức chứa
-              </Typography>
-              <Typography variant="h5" fontWeight="600">
-                {theaters.reduce((sum, theater) => sum + theater.capacity, 0).toLocaleString()}
-              </Typography>
-            </Box>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <Paper 
-            elevation={0} 
-            sx={{ 
-              p: 2, 
-              borderRadius: 3, 
-              boxShadow: '0 4px 20px 0 rgba(0,0,0,0.05)',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-          >
             <Avatar sx={{ bgcolor: '#ffebee', color: '#f44336', mr: 2 }}>
               <DeleteIcon />
             </Avatar>
@@ -622,10 +544,27 @@ const TheaterManagement: React.FC = () => {
         sx={{ 
           borderRadius: 3, 
           overflow: 'hidden',
-          boxShadow: '0 4px 20px 0 rgba(0,0,0,0.05)'
+          boxShadow: '0 4px 20px 0 rgba(0,0,0,0.05)',
+          position: 'relative'
         }}
       >
-        <Box sx={{ height: 'auto', width: '100%', p: 2 }}>
+        <Box sx={{ height: 'auto', width: '100%', p: 2, position: 'relative' }}>
+          {loading && (
+            <Box sx={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              bgcolor: 'rgba(255,255,255,0.6)',
+              zIndex: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+              <CircularProgress />
+            </Box>
+          )}
           <DataGrid
             rows={theaters}
             columns={columns}
@@ -650,6 +589,8 @@ const TheaterManagement: React.FC = () => {
               '& .MuiDataGrid-columnHeaderTitle': {
                 fontWeight: 600,
               },
+              opacity: loading ? 0.5 : 1,
+              pointerEvents: loading ? 'none' : 'auto',
             }}
           />
         </Box>
@@ -733,6 +674,18 @@ const TheaterManagement: React.FC = () => {
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
+                  name="hotline"
+                  label="Hotline"
+                  value={formik.values.hotline}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  error={formik.touched.hotline && Boolean(formik.errors.hotline)}
+                  helperText={formik.touched.hotline && formik.errors.hotline}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
                   type="number"
                   name="capacity"
                   label="Sức chứa"
@@ -743,22 +696,6 @@ const TheaterManagement: React.FC = () => {
                   helperText={formik.touched.capacity && formik.errors.capacity}
                   InputProps={{
                     startAdornment: <ChairIcon sx={{ mr: 1, color: '#ff9800' }} />,
-                  }}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  type="number"
-                  name="numberOfRooms"
-                  label="Số phòng chiếu"
-                  value={formik.values.numberOfRooms}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  error={formik.touched.numberOfRooms && Boolean(formik.errors.numberOfRooms)}
-                  helperText={formik.touched.numberOfRooms && formik.errors.numberOfRooms}
-                  InputProps={{
-                    startAdornment: <LocalMoviesIcon sx={{ mr: 1, color: '#4caf50' }} />,
                   }}
                 />
               </Grid>

@@ -398,4 +398,9 @@ export const deleteCinema = async (id: string | number) => {
 export const unactiveCinema = async (id: string | number) => {
   const response = await axios.put(`/cinema/${id}`);
   return response.data;
+};
+
+export const getRoomById = async (id: string | number) => {
+  const response = await axios.get(`/room/${id}`);
+  return response.data;
 }; 

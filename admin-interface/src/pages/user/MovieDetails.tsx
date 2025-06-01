@@ -1269,24 +1269,15 @@ const MovieDetails: React.FC = () => {
           </Typography>
 
           <TextField
-            type="date"
-            label={t("common.selectDate", "Select Date")}
-            value={formattedSelectedDate}
-            onChange={(e) => {
-              const newDate = e.target.value
-                ? new Date(e.target.value)
-                : new Date();
-              setSelectedDate(newDate);
-            }}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{
-              min: formatDate(new Date()),
-              max: formatDate(
-                new Date(new Date().setDate(new Date().getDate() + 10))
-              ),
-            }}
-            sx={{ width: { xs: "100%", sm: "auto" }, maxWidth: 200 }}
-          />
+              type="date"
+              value={formattedSelectedDate}
+              onChange={(e) => {
+                const newDate = new Date(e.target.value);
+                setSelectedDate(newDate);
+                setShowShowtimesSection(true);
+              }}
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            />
         </Box>
 
         {isLoadingShowtimes && (
@@ -1555,43 +1546,6 @@ const MovieDetails: React.FC = () => {
         </Fab>
       )}
 
-      {/* Showtimes Section */}
-      <Box id="showtimes" sx={{ mt: 4, scrollMarginTop: "64px" }}>
-        <Typography variant="h5" fontWeight="bold" mb={2}>
-          {t("showtimes.title")}
-        </Typography>
-        <Box display="flex" flexDirection="column">
-          {/* Date selection */}
-          <Box mb={3}>
-            <Typography variant="subtitle1" mb={1}>
-              {t("showtimes.selectDate")}:
-            </Typography>
-            <TextField
-              type="date"
-              value={formattedSelectedDate}
-              onChange={(e) => {
-                const newDate = new Date(e.target.value);
-                setSelectedDate(newDate);
-                setShowShowtimesSection(true);
-              }}
-              sx={{ width: { xs: "100%", sm: "auto" } }}
-            />
-          </Box>
-
-          {/* Only show showtimes section if shown or direct booking requested */}
-          {(showShowtimesSection || directBooking) && (
-            <>
-              <ShowtimeSelection
-                branches={showtimesData?.branches || []}
-                isLoading={isLoadingShowtimes}
-                date={formattedSelectedDate}
-                onShowtimeSelect={() => {}} // We've refactored to use direct navigation
-                movieName={movie?.name} // Truyền tên phim qua props
-              />
-            </>
-          )}
-        </Box>
-      </Box>
     </Container>
   );
 };

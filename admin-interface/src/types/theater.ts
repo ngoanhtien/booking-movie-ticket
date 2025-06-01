@@ -23,4 +23,5 @@ export interface TheaterFormData {
   imageUrl?: File | string;
   status: 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
   description?: string;
+  hotline?: string;
 } 

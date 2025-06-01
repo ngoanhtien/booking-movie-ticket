@@ -29,6 +29,7 @@ import { bookingService } from '../../services/bookingService';
 import Popover from '@mui/material/Popover';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
+import { getRoomById } from '../../services/cinemaService';
 
 // Định nghĩa enums và interfaces
 enum SeatStatus {
@@ -152,6 +153,7 @@ const SeatSelectionPage: React.FC = () => {
   const [bookedSeatIds, setBookedSeatIds] = useState<string[]>([]);
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
   const [mySelectedSeatIds, setMySelectedSeatIds] = useState<string[]>([]);
+  const [roomInfo, setRoomInfo] = useState<any>(null);
 
   // Get authentication state
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
@@ -170,7 +172,7 @@ const SeatSelectionPage: React.FC = () => {
     }
   };
 
-  // Load seat layout
+  // Load seat layout & room info
   useEffect(() => {
     const fetchSeatLayout = async () => {
       if (!showtimeId) {
@@ -186,10 +188,13 @@ const SeatSelectionPage: React.FC = () => {
       }
       try {
         setLoading(true);
+        // Lấy thông tin phòng chiếu
+        const roomRes = await getRoomById(roomId);
+        setRoomInfo(roomRes?.result || roomRes?.data || roomRes);
         setShowtimeInfo({
           scheduleId: parseInt(showtimeId),
           roomId: roomId,
-          roomName: location.state?.roomName || "Phòng chiếu",
+          roomName: location.state?.roomName || roomRes?.result?.name || roomRes?.name || "Phòng chiếu",
           branchName: location.state?.branchName || "Rạp chiếu",
           movieName: location.state?.movieName || "Phim",
           scheduleTime: location.state?.scheduleTime || "",
@@ -743,7 +748,19 @@ const SeatSelectionPage: React.FC = () => {
               {showtimeInfo.movieName}
             </Typography>
             <Typography variant="body1">
-              {showtimeInfo.branchName} | {showtimeInfo.roomName} | {showtimeInfo.scheduleTime} | {showtimeInfo.scheduleDate}
+              Ngày chiếu: {showtimeInfo.scheduleDate || location.state?.scheduleDate || location.state?.selectedDate || '-'}
+            </Typography>
+            <Typography variant="body1">
+              Giờ bắt đầu: {showtimeInfo.scheduleTime || location.state?.scheduleTime || '-'}
+            </Typography>
+            <Typography variant="body1">
+              Giờ kết thúc: {location.state?.endTime || '-'}
+            </Typography>
+            <Typography variant="body1">
+              Phòng chiếu: {showtimeInfo.roomName || roomInfo?.name || '-'}
+            </Typography>
+            <Typography variant="body1">
+              Loại phòng: {roomInfo?.type || location.state?.roomType || '-'}
             </Typography>
           </Box>
         )}

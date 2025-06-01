@@ -208,7 +208,7 @@ const BookingConfirmationPage: React.FC = () => {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
       {/* Back button */}
       <Button
         startIcon={<ArrowBackIcon />}
@@ -439,23 +439,35 @@ const BookingConfirmationPage: React.FC = () => {
                   <>
                     {/* Thông tin từ paymentInfo */}
                     <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: 2 }}>
-                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin phim</Typography>
-                      <Typography variant="body1" sx={{ mb: 1 }}><strong>Phim:</strong> {paymentInfo.movie?.movieName}</Typography>
-                      <Typography variant="body1"><strong>Định dạng:</strong> {paymentInfo.movie?.format}</Typography>
-                      <Typography variant="body1"><strong>Thời gian:</strong> {paymentInfo.movie?.startTime} - {paymentInfo.movie?.endTime}</Typography>
-                      <Typography variant="body1"><strong>Ngày:</strong> {paymentInfo.movie?.date}</Typography>
+                      <Grid container spacing={3} sx={{ mb: 3, flexWrap: 'wrap' }}>
+                        <Grid item xs={3}>
+                            <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin phim</Typography>
+                            <Typography variant="body1" sx={{ mb: 1 }}><strong>Phim:</strong> {paymentInfo.movie?.movieName}</Typography>
+                            <Typography variant="body1"><strong>Định dạng:</strong> {paymentInfo.movie?.format}</Typography>
+                            <Typography variant="body1"><strong>Thời gian:</strong> {paymentInfo.movie?.startTime} - {paymentInfo.movie?.endTime}</Typography>
+                            <Typography variant="body1"><strong>Ngày:</strong> {paymentInfo.movie?.date}</Typography>
+                        </Grid>
+                        <Grid item xs={3}>
+                            <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin rạp</Typography>
+                            <Typography variant="body1" sx={{ mb: 1 }}><strong>Rạp:</strong> {paymentInfo.cinema?.cinemaName}</Typography>
+                            <Typography variant="body1"><strong>Phòng:</strong> {paymentInfo.cinema?.roomName}</Typography>
+                            <Typography variant="body1"><strong>Địa chỉ:</strong> {paymentInfo.cinema?.address}</Typography>
+                        </Grid>
+                        <Grid item xs={3}>
+                          <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin ghế</Typography>
+                          <Typography variant="body1"><strong>Số lượng ghế:</strong> {paymentInfo.seats?.length}</Typography>
+                          <Typography variant="body1"><strong>Ghế đã chọn:</strong> {paymentInfo.seats?.join(', ')}</Typography>
+                        </Grid>
+                        <Grid item xs={3}>
+                          <Typography variant="subtitle1" gutterBottom fontWeight="bold">Combo đã chọn</Typography>
+                          <Typography variant="body1"><strong>Combo:</strong> {paymentInfo.combo?.name ?? "-"}</Typography>
+                          <Typography variant="body1"><strong>Số lượng:</strong> {paymentInfo.combo?.quantity ?? "-"}</Typography>
+                        </Grid>
+                      </Grid>
                     </Paper>
-                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.secondary.main, 0.05), borderRadius: 2 }}>
-                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin rạp</Typography>
-                      <Typography variant="body1" sx={{ mb: 1 }}><strong>Rạp:</strong> {paymentInfo.cinema?.cinemaName}</Typography>
-                      <Typography variant="body1"><strong>Phòng:</strong> {paymentInfo.cinema?.roomName}</Typography>
-                      <Typography variant="body1"><strong>Địa chỉ:</strong> {paymentInfo.cinema?.address}</Typography>
-                    </Paper>
-                    <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.success.main, 0.05), borderRadius: 2 }}>
-                      <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin ghế</Typography>
-                      <Typography variant="body1"><strong>Số lượng ghế:</strong> {paymentInfo.seats?.length}</Typography>
-                      <Typography variant="body1"><strong>Ghế đã chọn:</strong> {paymentInfo.seats?.join(', ')}</Typography>
-                    </Paper>
+                    
+                    {/* <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.success.main, 0.05), borderRadius: 2 }}>
+                    </Paper> */}
                     <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.info.main, 0.05), borderRadius: 2 }}>
                       <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin thanh toán</Typography>
                       <Typography variant="body1"><strong>Mã đặt vé:</strong> {paymentInfo.bookingCode}</Typography>
@@ -466,62 +478,21 @@ const BookingConfirmationPage: React.FC = () => {
                 ) : (
                   // Fallback: Thông tin từ bookingState như cũ
                   <>
-                    {/* Movie & Showtime Details */}
-                    <Grid container spacing={3} sx={{ mb: 3 }}>
-                      <Grid item xs={12} sm={6}>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            p: 2,
-                            bgcolor: alpha(theme.palette.primary.main, 0.05),
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography
-                            variant="subtitle1"
-                            gutterBottom
-                            fontWeight="bold"
-                          >
-                            Thông tin phim
-                          </Typography>
-                          <Typography variant="body1" sx={{ mb: 1 }}>
-                            <strong>Phim:</strong>{" "}
-                            {bookingState.showtimeInfo.movieName}
-                          </Typography>
-                          <Typography variant="body1">
-                            <strong>Thời gian:</strong>{" "}
-                            {bookingState.showtimeInfo.scheduleTime}
-                          </Typography>
-                          <Typography variant="body1">
-                            <strong>Ngày:</strong>{" "}
-                            {bookingState.showtimeInfo.scheduleDate}
-                          </Typography>
+                    {/* Gộp Thông tin phim và Thông tin rạp thành 1 row chia 2 cột, luôn cùng 1 hàng */}
+                    <Grid container spacing={3} sx={{ mb: 3, flexWrap: 'wrap' }}>
+                      <Grid item xs={6} sm={6}>
+                        <Paper elevation={0} sx={{ p: 2, bgcolor: alpha(theme.palette.primary.main, 0.05), borderRadius: 2, height: '100%' }}>
+                          <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin phim</Typography>
+                          <Typography variant="body1" sx={{ mb: 1 }}><strong>Phim:</strong> {bookingState.showtimeInfo.movieName}</Typography>
+                          <Typography variant="body1"><strong>Thời gian:</strong> {bookingState.showtimeInfo.scheduleTime}</Typography>
+                          <Typography variant="body1"><strong>Ngày:</strong> {bookingState.showtimeInfo.scheduleDate}</Typography>
                         </Paper>
                       </Grid>
-                      <Grid item xs={12} sm={6}>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            p: 2,
-                            bgcolor: alpha(theme.palette.secondary.main, 0.05),
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography
-                            variant="subtitle1"
-                            gutterBottom
-                            fontWeight="bold"
-                          >
-                            Thông tin rạp
-                          </Typography>
-                          <Typography variant="body1" sx={{ mb: 1 }}>
-                            <strong>Rạp:</strong>{" "}
-                            {bookingState.showtimeInfo.branchName}
-                          </Typography>
-                          <Typography variant="body1">
-                            <strong>Phòng:</strong>{" "}
-                            {bookingState.showtimeInfo.roomName}
-                          </Typography>
+                      <Grid item xs={6} sm={6}>
+                        <Paper elevation={0} sx={{ p: 2, bgcolor: alpha(theme.palette.secondary.main, 0.05), borderRadius: 2, height: '100%' }}>
+                          <Typography variant="subtitle1" gutterBottom fontWeight="bold">Thông tin rạp</Typography>
+                          <Typography variant="body1" sx={{ mb: 1 }}><strong>Rạp:</strong> {bookingState.showtimeInfo.branchName}</Typography>
+                          <Typography variant="body1"><strong>Phòng:</strong> {bookingState.showtimeInfo.roomName}</Typography>
                         </Paper>
                       </Grid>
                     </Grid>
