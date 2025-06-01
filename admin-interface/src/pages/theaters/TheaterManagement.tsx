@@ -148,13 +148,17 @@ const getStatusChip = (status: string) => {
   let color: 'success' | 'warning' | 'error' = 'success';
   let label = 'Hoạt động';
   
-  if (status === 'INACTIVE') {
-    color = 'error';
-    label = 'Ngừng hoạt động';
-  } else if (status === 'MAINTENANCE') {
-    color = 'warning';
-    label = 'Bảo trì';
-  }
+  // if (status === 'INACTIVE') {
+  //   color = 'error';
+  //   label = 'Ngừng hoạt động';
+  // } else if (status === 'MAINTENANCE') {
+  //   color = 'warning';
+  //   label = 'Bảo trì';
+  // }
+  if (status) {
+      color = 'error';
+      label = 'Ngừng hoạt động';
+    }
   
   return (
     <Chip 
@@ -178,6 +182,7 @@ const TheaterManagement: React.FC = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedTheater, setSelectedTheater] = useState<Theater | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: '',
@@ -205,15 +210,15 @@ const TheaterManagement: React.FC = () => {
         formData.append('hotline', values.hotline || '');
         formData.append('description', values.description || '');
         formData.append('cinemaId', String(values.cinemaId));
+        if (values.imageUrl && typeof values.imageUrl === 'string') {
+          formData.append('imageUrl', values.imageUrl);
+        } else{
+          formData.append('imageFile', values.imageUrl as any);
+        }
         if (selectedTheater) {
           // Update branch
           setLoading(true);
           formData.append('id', String(selectedTheater.id));
-          if (values.imageUrl && typeof values.imageUrl === 'string') {
-            formData.append('imageUrl', values.imageUrl);
-          } else if (values.imageUrl && values.imageUrl instanceof File) {
-            formData.append('imageFile', values.imageUrl);
-          }
           await axios.put('/branch', formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
           });
@@ -295,17 +300,19 @@ const TheaterManagement: React.FC = () => {
     fetchCinemas();
   }, []);
 
-  // Clean up object URLs when component unmounts
+  // Clean up object URLs when component unmounts or dialog closes
   useEffect(() => {
     return () => {
-      // Revoke any object URLs created for temporary display
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview);
+      }
       theaters.forEach(theater => {
-        if (theater.imageUrl && theater.imageUrl.startsWith('blob:')) {
+        if (theater.imageUrl && typeof theater.imageUrl === 'string' && theater.imageUrl.startsWith('blob:')) {
           URL.revokeObjectURL(theater.imageUrl);
         }
       });
     };
-  }, [theaters]);
+  }, [theaters, imagePreview]);
 
   const handleAdd = () => {
     setSelectedTheater(null);
@@ -320,6 +327,7 @@ const TheaterManagement: React.FC = () => {
       description: '',
       imageUrl: undefined,
     });
+    setImagePreview(null);
     setOpenDialog(true);
   };
 
@@ -337,6 +345,11 @@ const TheaterManagement: React.FC = () => {
       description: theater.description || '',
       imageUrl: typeof theater.imageUrl === 'string' ? theater.imageUrl : undefined,
     });
+    if (theater.imageUrl && typeof theater.imageUrl === 'string') {
+      setImagePreview(theater.imageUrl);
+    } else {
+      setImagePreview(null);
+    }
     setOpenDialog(true);
   };
 
@@ -362,6 +375,10 @@ const TheaterManagement: React.FC = () => {
     setOpenDialog(false);
     setSelectedTheater(null);
     formik.resetForm();
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+      setImagePreview(null);
+    }
   };
 
   const handleImagePreview = (imageUrl: string | undefined) => {
@@ -421,7 +438,7 @@ const TheaterManagement: React.FC = () => {
       )
     },
     { 
-      field: 'status', 
+      field: 'isDeleted', 
       headerName: 'Trạng thái', 
       width: 140,
       renderCell: (params) => getStatusChip(params.value)
@@ -746,6 +763,11 @@ const TheaterManagement: React.FC = () => {
                         const file = event.currentTarget.files?.[0];
                         if (file) {
                           formik.setFieldValue('imageUrl', file);
+                          if (imagePreview) {
+                            URL.revokeObjectURL(imagePreview);
+                          }
+                          const url = URL.createObjectURL(file);
+                          setImagePreview(url);
                         }
                       }}
                     />
@@ -768,6 +790,13 @@ const TheaterManagement: React.FC = () => {
                     )}
                   </Box>
                 </Box>
+              </Grid>
+              <Grid item xs={12}>
+                {imagePreview && (
+                  <Box sx={{ mt: 1 }}>
+                    <img src={imagePreview} alt="Preview" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }} />
+                  </Box>
+                )}
               </Grid>
               <Grid item xs={12}>
                 <TextField

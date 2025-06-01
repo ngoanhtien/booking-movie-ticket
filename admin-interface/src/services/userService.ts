@@ -130,7 +130,11 @@ export const userService = {
     if (userData.roleId) formData.append('roleId', String(userData.roleId));
     if (userData.role) formData.append('role', userData.role);
     if (userData.status) formData.append('status', userData.status);
-    if (avatarFile) formData.append('avatarUrl', avatarFile);
+    if (typeof avatarFile !== 'string'){
+      formData.append('avatarFile', avatarFile as any);
+    } else {
+      formData.append('avatarUrl', avatarFile);
+    }
 
     const response = await axios.put(`${API_URL}/user`, formData, {
       headers: {
