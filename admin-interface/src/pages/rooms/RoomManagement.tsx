@@ -35,6 +35,7 @@ import {
   Chair as ChairIcon,
   Tv as ScreenIcon,
   CalendarMonth as CalendarIcon,
+  Restore as RestoreIcon,
 } from "@mui/icons-material";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -337,6 +338,30 @@ const RoomManagement: React.FC = () => {
     navigate(`/admin/rooms/schedules/${id}`);
   };
 
+  // Handle delete or restore room
+  const handleDeleteOrRestoreRoom = async (id: string, isDeleted: boolean) => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      if (!isDeleted) {
+        await axios.delete(`/room/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setSnackbar({ open: true, message: 'Xóa phòng chiếu thành công!', severity: 'success' });
+      } else {
+        await axios.put(`/room/${id}`, {}, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setSnackbar({ open: true, message: 'Khôi phục phòng chiếu thành công!', severity: 'success' });
+      }
+      await fetchRooms();
+    } catch (error) {
+      setSnackbar({ open: true, message: 'Có lỗi xảy ra khi thao tác!', severity: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Define columns for the DataGrid
   const columns: GridColDef[] = [
     { field: "id", headerName: "ID", width: 90 },
@@ -363,7 +388,7 @@ const RoomManagement: React.FC = () => {
       headerName: "Kích thước",
       width: 120,
       valueGetter: (params) =>
-        `${params.row.seatRows} × ${params.row.seatColumns}`,
+        `${params.row.seatRows || params.row.seatRowNumbers} × ${params.row.seatColumns || params.row.seatColumnNumbers}`,
     },
     {
       field: "roomType",
@@ -417,37 +442,52 @@ const RoomManagement: React.FC = () => {
       field: "actions",
       headerName: "Thao tác",
       width: 180,
-      renderCell: (params: GridRenderCellParams) => (
-        <Box>
-          <Tooltip title="Lịch chiếu phim">
-            <IconButton
-              color="info"
-              onClick={() => handleOpenSchedule(params.row.id)}
-              size="small"
-            >
-              <CalendarIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Chỉnh sửa">
-            <IconButton
-              color="primary"
-              onClick={() => handleEditClick(params.row.id)}
-              size="small"
-            >
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Xóa">
-            <IconButton
-              color="error"
-              onClick={() => handleDeleteClick(params.row.id)}
-              size="small"
-            >
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      ),
+      renderCell: (params: GridRenderCellParams) => {
+        const isDeleted = params.row.status === 'INACTIVE';
+        return (
+          <Box>
+            <Tooltip title="Lịch chiếu phim">
+              <IconButton
+                color="info"
+                onClick={() => handleOpenSchedule(params.row.id)}
+                size="small"
+              >
+                <CalendarIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Chỉnh sửa">
+              <IconButton
+                color="primary"
+                onClick={() => handleEditClick(params.row.id)}
+                size="small"
+              >
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {isDeleted ? (
+              <Tooltip title="Khôi phục">
+                <IconButton
+                  color="success"
+                  onClick={() => handleDeleteOrRestoreRoom(params.row.id, true)}
+                  size="small"
+                >
+                  <RestoreIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            ) : (
+              <Tooltip title="Xóa">
+                <IconButton
+                  color="error"
+                  onClick={() => handleDeleteOrRestoreRoom(params.row.id, false)}
+                  size="small"
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+          </Box>
+        );
+      },
     },
   ];
 
