@@ -1,0 +1,76 @@
+.calendar-wrapper {
+  display: flex;
+  gap: 20px;
+  padding: 20px;
+}
+
+#external-events {
+  width: 220px;
+  padding: 10px;
+  background: #1e1e1e;
+  color: white;
+  border-radius: 8px;
+  max-height: calc(100vh - 350px);
+  overflow-y: auto;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.12);
+}
+
+#external-events .movie-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #23272f;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 2px 8px 0 rgba(0,0,0,0.10);
+  cursor: grab;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+#external-events .movie-card:hover {
+  box-shadow: 0 4px 16px 0 rgba(13,110,253,0.18);
+  transform: scale(1.03);
+  background: #222b3a;
+}
+
+#external-events .movie-poster {
+  width: 48px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #222;
+  flex-shrink: 0;
+}
+
+#external-events .movie-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+#external-events .movie-title {
+  font-weight: bold;
+  font-size: 1rem;
+  color: #fff;
+  margin-bottom: 2px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+#external-events .movie-duration {
+  font-size: 0.85rem;
+  color: #b0b8c1;
+}
+
+.calendar-container {
+  flex: 1;
+  max-height: calc(100vh - 350px);;
+  overflow-y: auto;
+}
+
+.fc {
+  font-family: 'Arial', sans-serif;
+} 

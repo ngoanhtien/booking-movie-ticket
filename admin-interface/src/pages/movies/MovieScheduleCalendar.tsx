@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Box, Typography, Paper, Container, FormControl, InputLabel, Select, MenuItem, TextField, Button, Dialog, DialogTitle, DialogContent, DialogActions, Grid, SelectChangeEvent } from '@mui/material';
+import React, { useState, useEffect, useRef } from 'react';
+import { Box, Typography, Paper, Container, FormControl, InputLabel, Select, MenuItem, TextField, Button, Dialog, DialogTitle, DialogContent, DialogActions, Grid, SelectChangeEvent, Snackbar, Alert, CircularProgress } from '@mui/material';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
+import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment-timezone';
+import './calendar-style.css';
+import axios from 'axios';
 
 // Define interfaces for our data types
 interface Movie {
@@ -44,6 +46,11 @@ interface ScheduleEvent {
   };
 }
 
+interface Branch {
+  id: number;
+  name: string;
+}
+
 const MovieScheduleCalendar: React.FC = () => {
   const { t } = useTranslation();
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
@@ -61,108 +68,48 @@ const MovieScheduleCalendar: React.FC = () => {
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [price, setPrice] = useState<number>(0);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'error' as 'error' | 'success' });
+  const calendarRef = useRef(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<string>('');
+  const [isLoadingMovies, setIsLoadingMovies] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [eventToDelete, setEventToDelete] = useState<ScheduleEvent | null>(null);
 
   // Mock data initialization
   useEffect(() => {
-    // Mock movies data
-    const mockMovies: Movie[] = [
-      { id: 1, title: 'Avengers: Endgame', duration: 180, posterUrl: 'https://example.com/endgame.jpg' },
-      { id: 2, title: 'Spider-Man: No Way Home', duration: 150, posterUrl: 'https://example.com/spiderman.jpg' },
-      { id: 3, title: 'Black Widow', duration: 134, posterUrl: 'https://example.com/blackwidow.jpg' },
-      { id: 4, title: 'Shang-Chi', duration: 132, posterUrl: 'https://example.com/shangchi.jpg' },
-      { id: 5, title: 'Doctor Strange', duration: 126, posterUrl: 'https://example.com/drstrange.jpg' },
-    ];
-    
-    // Mock cinemas data
-    const mockCinemas: Cinema[] = [
-      { id: 1, name: 'CGV Saigon Centre' },
-      { id: 2, name: 'CGV Vincom Đồng Khởi' },
-      { id: 3, name: 'CGV Aeon Tân Phú' },
-    ];
-    
-    // Mock rooms data
-    const mockRooms: Room[] = [
-      { id: 1, name: 'Room 1 - IMAX', cinemaId: 1, capacity: 120 },
-      { id: 2, name: 'Room 2 - 3D', cinemaId: 1, capacity: 100 },
-      { id: 3, name: 'Room 3 - 2D', cinemaId: 1, capacity: 80 },
-      { id: 4, name: 'Room 1 - Screenx', cinemaId: 2, capacity: 110 },
-      { id: 5, name: 'Room 2 - 3D', cinemaId: 2, capacity: 90 },
-      { id: 6, name: 'Room 1 - 4DX', cinemaId: 3, capacity: 100 },
-      { id: 7, name: 'Room 2 - 2D', cinemaId: 3, capacity: 85 },
-    ];
-    
-    // Mock schedule events
-    const mockEvents: ScheduleEvent[] = [
-      {
-        id: '1',
-        title: 'Avengers: Endgame - Room 1',
-        start: '2023-07-20T10:00:00',
-        end: '2023-07-20T13:00:00',
-        movieId: 1,
-        cinemaId: 1,
-        roomId: 1,
-        backgroundColor: '#3788d8',
-        borderColor: '#2C6FC9',
-        extendedProps: {
-          movie: mockMovies[0],
-          room: mockRooms[0],
-          price: 120000
-        }
-      },
-      {
-        id: '2',
-        title: 'Spider-Man: No Way Home - Room 2',
-        start: '2023-07-20T14:00:00',
-        end: '2023-07-20T16:30:00',
-        movieId: 2,
-        cinemaId: 1,
-        roomId: 2,
-        backgroundColor: '#38B000',
-        borderColor: '#2D8B00',
-        extendedProps: {
-          movie: mockMovies[1],
-          room: mockRooms[1],
-          price: 100000
-        }
-      },
-      {
-        id: '3',
-        title: 'Black Widow - Room 4',
-        start: '2023-07-21T11:00:00',
-        end: '2023-07-21T13:15:00',
-        movieId: 3,
-        cinemaId: 2,
-        roomId: 4,
-        backgroundColor: '#FF4D6D',
-        borderColor: '#C53B54',
-        extendedProps: {
-          movie: mockMovies[2],
-          room: mockRooms[3],
-          price: 110000
-        }
-      },
-      {
-        id: '4',
-        title: 'Shang-Chi - Room 6',
-        start: '2023-07-22T10:00:00',
-        end: '2023-07-22T12:15:00',
-        movieId: 4,
-        cinemaId: 3,
-        roomId: 6,
-        backgroundColor: '#9D4EDD',
-        borderColor: '#7B3EB0',
-        extendedProps: {
-          movie: mockMovies[3],
-          room: mockRooms[5],
-          price: 130000
-        }
-      },
-    ];
-    
-    setMovies(mockMovies);
-    setCinemas(mockCinemas);
-    setRooms(mockRooms);
-    setEvents(mockEvents);
+    // Fetch movies from API
+    const fetchMovies = async () => {
+      setIsLoadingMovies(true);
+      try {
+        const res = await axios.get('/movie');
+        // Map result.content to Movie[]
+        const moviesData = (res.data.result?.content || []).map((m: any) => ({
+          id: m.id,
+          title: m.name,
+          duration: m.duration,
+          posterUrl: m.posterUrl || '',
+        }));
+        setMovies(moviesData);
+      } catch (error) {
+        setSnackbar({ open: true, message: 'Không thể tải danh sách phim', severity: 'error' });
+      } finally {
+        setIsLoadingMovies(false);
+      }
+    };
+    fetchMovies();
+    // Fetch cinemas from API using axios
+    const fetchCinemas = async () => {
+      try {
+        const res = await axios.get('/cinema/active');
+        // Map result (array of cinema objects) to Cinema[]
+        const cinemasData = (res.data.result || []).map((c: any) => ({ id: c.id, name: c.name }));
+        setCinemas(cinemasData);
+      } catch (error) {
+        setSnackbar({ open: true, message: 'Không thể tải danh sách rạp', severity: 'error' });
+      }
+    };
+    fetchCinemas();
   }, []);
 
   // Filter rooms based on selected cinema
@@ -178,28 +125,28 @@ const MovieScheduleCalendar: React.FC = () => {
   }, [selectedCinema, rooms]);
 
   // Handle cinema selection
-  const handleCinemaChange = (event: SelectChangeEvent) => {
+  const handleCinemaChange = async (event: SelectChangeEvent) => {
     setSelectedCinema(event.target.value);
+    setSelectedBranch('');
+    // Call API to get branches for selected cinema
+    try {
+      const res = await axios.get(`/branch/active/${event.target.value}`);
+      const branchesData = (res.data.result || []).map((branch: any) => ({
+        id: branch.id,
+        name: branch.name,
+        // add other fields if needed
+      }));
+      setBranches(branchesData);
+    } catch (error) {
+      setBranches([]);
+      setSnackbar({ open: true, message: 'Không thể tải danh sách cụm rạp', severity: 'error' });
+    }
   };
 
-  // Handle movie selection
-  const handleMovieChange = (event: SelectChangeEvent) => {
-    setSelectedMovie(event.target.value);
-  };
 
   // Handle room selection
   const handleRoomChange = (event: SelectChangeEvent) => {
     setSelectedRoom(event.target.value);
-  };
-
-  // Handle date selection
-  const handleDateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedDate(event.target.value);
-  };
-
-  // Handle timezone selection
-  const handleTimezoneChange = (event: SelectChangeEvent) => {
-    setTimeZone(event.target.value);
   };
 
   // Handle clicking on a date to add a new event
@@ -238,94 +185,16 @@ const MovieScheduleCalendar: React.FC = () => {
   // Handle clicking on an existing event to edit
   const handleEventClick = (arg: any) => {
     const eventData = arg.event;
-    const movieId = eventData.extendedProps.movieId || eventData._def.extendedProps.movieId;
-    const cinemaId = eventData.extendedProps.cinemaId || eventData._def.extendedProps.cinemaId;
-    const roomId = eventData.extendedProps.roomId || eventData._def.extendedProps.roomId;
-    const eventPrice = eventData.extendedProps.price || 0;
-    
-    // Extract date, start time, and end time
-    const startDateTime = moment(eventData.start);
-    const endDateTime = moment(eventData.end);
-    
-    setSelectedDate(startDateTime.format('YYYY-MM-DD'));
-    setStartTime(startDateTime.format('HH:mm'));
-    setEndTime(endDateTime.format('HH:mm'));
-    setSelectedMovie(movieId.toString());
-    setSelectedCinema(cinemaId.toString());
-    setSelectedRoom(roomId.toString());
-    setPrice(eventPrice);
-    
-    setCurrentEvent({
+    setEventToDelete({
       id: eventData.id,
       title: eventData.title,
       start: eventData.startStr,
       end: eventData.endStr,
-      movieId: movieId,
-      cinemaId: cinemaId,
-      roomId: roomId,
-      backgroundColor: eventData.backgroundColor,
-      borderColor: eventData.borderColor,
-      extendedProps: {
-        price: eventPrice
-      }
+      movieId: eventData.extendedProps.movieId,
+      cinemaId: eventData.extendedProps.cinemaId,
+      roomId: eventData.extendedProps.roomId,
     });
-    
-    setDialogOpen(true);
-  };
-
-  // Handle saving the event (add or edit)
-  const handleSaveEvent = () => {
-    if (!currentEvent || !selectedMovie || !selectedCinema || !selectedRoom || !selectedDate || !startTime || !endTime) {
-      alert(t('schedule.fillAllFields'));
-      return;
-    }
-    const movieObj = movies.find(m => m.id === Number(selectedMovie));
-    const roomObj = rooms.find(r => r.id === Number(selectedRoom));
-    if (!movieObj || !roomObj) {
-      alert(t('schedule.selectionError'));
-      return;
-    }
-    const startDateTime = moment.tz(`${selectedDate}T${startTime}:00`, timeZone).format();
-    const endDateTime = moment.tz(`${selectedDate}T${endTime}:00`, timeZone).format();
-    const updatedEvent: ScheduleEvent = {
-      ...currentEvent,
-      title: `${movieObj.title} - ${roomObj.name}`,
-      start: startDateTime,
-      end: endDateTime,
-      movieId: Number(selectedMovie),
-      cinemaId: Number(selectedCinema),
-      roomId: Number(selectedRoom),
-      extendedProps: {
-        movie: movieObj,
-        room: roomObj,
-        price: price
-      }
-    };
-    const eventExists = events.some(e => e.id === updatedEvent.id);
-    if (eventExists) {
-      setEvents(events.map(e => e.id === updatedEvent.id ? updatedEvent : e));
-    } else {
-      setEvents([...events, updatedEvent]);
-    }
-    setDialogOpen(false);
-    resetForm();
-  };
-
-  // Handle deleting an event
-  const handleDeleteEvent = () => {
-    if (currentEvent) {
-      setEvents(events.filter(e => e.id !== currentEvent.id));
-      setDialogOpen(false);
-      resetForm();
-    }
-  };
-
-  // Reset form values
-  const resetForm = () => {
-    setCurrentEvent(null);
-    setStartTime('');
-    setEndTime('');
-    setPrice(0);
+    setDeleteDialogOpen(true);
   };
 
   // Generate random color for events
@@ -379,6 +248,107 @@ const MovieScheduleCalendar: React.FC = () => {
     }
   }, [dialogOpen, currentEvent, timeZone]);
 
+  React.useEffect(() => {
+    let draggableEl = document.getElementById('external-events');
+    if (draggableEl) {
+      new Draggable(draggableEl, {
+        itemSelector: '.fc-event',
+        eventData: function (eventEl) {
+          return {
+            title: eventEl.innerText.trim(),
+          };
+        },
+      });
+    }
+  }, []);
+
+  // Handle branch selection
+  const handleBranchChange = async (event: SelectChangeEvent) => {
+    setSelectedBranch(event.target.value);
+    setSelectedRoom('');
+    try {
+      const res = await axios.get(`/room/active/${event.target.value}`);
+      // Map result (array of room objects) to Room[]
+      const roomsData = (res.data.result || []).map((r: any) => ({
+        id: r.id,
+        name: r.name,
+      }));
+      setRooms(roomsData);
+      setFilteredRooms(roomsData);
+    } catch (error) {
+      setRooms([]);
+      setFilteredRooms([]);
+      setSnackbar({ open: true, message: 'Không thể tải danh sách phòng chiếu', severity: 'error' });
+    }
+  };
+
+  // Handle drop event from external
+  const handleEventReceive = async (info: any): Promise<void> => {
+    // Validate: must select cinema, branch, room
+    if (!selectedCinema || !selectedBranch || !selectedRoom) {
+      info.revert();
+      setSnackbar({ open: true, message: 'Vui lòng chọn đủ rạp, cụm rạp và phòng chiếu trước khi kéo phim vào lịch.', severity: 'error' });
+      return;
+    }
+    // info.event contains the new event
+    // If no end, treat as 1 hour event
+    const newStart = new Date(info.event.startStr).getTime();
+    let newEnd = newStart;
+    if (info.event.end) {
+      newEnd = new Date(info.event.endStr).getTime();
+    } else {
+      newEnd = newStart + 60 * 60 * 1000; // 1 hour duration
+    }
+    // Check for any time overlap (bất kỳ sự kiện nào)
+    const overlap = events.some(e => {
+      const existingStart = new Date(e.start).getTime();
+      let existingEnd = existingStart;
+      if (e.end) {
+        existingEnd = new Date(e.end).getTime();
+      } else {
+        existingEnd = existingStart + 60 * 60 * 1000; // 1 hour duration
+      }
+      return (newStart < existingEnd && newEnd > existingStart);
+    });
+    if (overlap) {
+      info.revert();
+      setSnackbar({ open: true, message: 'Khung giờ này đã có phim, vui lòng chọn giờ khác', severity: 'error' });
+      return;
+    }
+    // Add roomId, movieId, cinemaId if needed
+    info.event.setExtendedProp('roomId', selectedRoom);
+    info.event.setExtendedProp('cinemaId', selectedCinema);
+    info.event.setExtendedProp('movieId', selectedMovie);
+    // Lấy startTime (giờ:phút:giây) từ info.event.startStr
+    const startTime = moment(info.event.startStr).format('HH:mm:ss');
+    // Gọi API tạo showtime
+    const accessToken = localStorage.getItem('accessToken');
+    try {
+      await axios.post('/api/v1/showtime', {
+        movieId: Number(selectedMovie),
+        roomId: Number(selectedRoom),
+        startTime: startTime,
+      }, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+        }
+      });
+      setEvents((prevEvents: ScheduleEvent[]) => ([...prevEvents, {
+        id: info.event.id,
+        title: info.event.title,
+        start: info.event.startStr,
+        end: info.event.endStr,
+        movieId: Number(selectedMovie),
+        cinemaId: Number(selectedCinema),
+        roomId: Number(selectedRoom),
+      }]));
+    } catch (error) {
+      info.revert();
+      setSnackbar({ open: true, message: 'Tạo lịch chiếu thất bại', severity: 'error' });
+    }
+  };
+
   return (
     <Container>
       <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
@@ -400,18 +370,18 @@ const MovieScheduleCalendar: React.FC = () => {
               </Select>
             </FormControl>
           </Grid>
-          
           <Grid item xs={12} md={3}>
             <FormControl fullWidth>
-              <InputLabel id="movie-select-label">{t('schedule.movie')}</InputLabel>
+              <InputLabel id="branch-select-label">Cụm rạp</InputLabel>
               <Select
-                labelId="movie-select-label"
-                value={selectedMovie}
-                onChange={handleMovieChange}
-                label={t('schedule.movie')}
+                labelId="branch-select-label"
+                value={selectedBranch}
+                onChange={handleBranchChange}
+                label="Cụm rạp"
+                disabled={!selectedCinema}
               >
-                {movies.map(movie => (
-                  <MenuItem key={movie.id} value={movie.id.toString()}>{movie.title} ({movie.duration} {t('schedule.minutes')})</MenuItem>
+                {branches.map(branch => (
+                  <MenuItem key={branch.id} value={branch.id.toString()}>{branch.name}</MenuItem>
                 ))}
               </Select>
             </FormControl>
@@ -427,7 +397,7 @@ const MovieScheduleCalendar: React.FC = () => {
                 label={t('schedule.room')}
                 disabled={!selectedCinema}
               >
-                {filteredRooms.map(room => (
+                {rooms.map(room => (
                   <MenuItem key={room.id} value={room.id.toString()}>{room.name} ({room.capacity} {t('schedule.seats')})</MenuItem>
                 ))}
               </Select>
@@ -436,154 +406,99 @@ const MovieScheduleCalendar: React.FC = () => {
         </Grid>
         
         <Box sx={{ height: 'calc(100vh - 300px)', minHeight: '500px' }}>
-          <FullCalendar
-            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-            initialView="timeGridWeek"
-            headerToolbar={{
-              left: 'prev,next today',
-              center: 'title',
-              right: 'dayGridMonth,timeGridWeek,timeGridDay'
-            }}
-            timeZone={timeZone}
-            events={events}
-            editable={true}
-            selectable={true}
-            selectMirror={true}
-            dayMaxEvents={true}
-            allDaySlot={false}
-            slotMinTime="08:00:00"
-            slotMaxTime="24:00:00"
-            slotDuration="00:30:00"
-            dateClick={handleDateClick}
-            eventClick={handleEventClick}
-            select={handleSelect}
-            eventTimeFormat={{
-              hour: '2-digit',
-              minute: '2-digit',
-              meridiem: false,
-              hour12: false
-            }}
-          />
+          <div className="calendar-wrapper">
+            <div id="external-events">
+              <p><strong>Phim</strong></p>
+              {isLoadingMovies ? (
+                <Box display="flex" justifyContent="center" alignItems="center" height="60vh">
+                  <CircularProgress color="primary" />
+                </Box>
+              ) : (
+                movies.map(movie => (
+                  <div className="movie-card fc-event" key={movie.id}>
+                    {movie.posterUrl && (
+                      <img className="movie-poster" src={movie.posterUrl} alt={movie.title} />
+                    )}
+                    <div className="movie-info">
+                      <div className="movie-title">{movie.title}</div>
+                      <div className="movie-duration">{movie.duration} phút</div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="calendar-container">
+              <FullCalendar
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                initialView="timeGridWeek"
+                headerToolbar={{
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                }}
+                timeZone={timeZone}
+                events={events}
+                editable={true}
+                selectable={true}
+                selectMirror={true}
+                dayMaxEvents={true}
+                allDaySlot={false}
+                slotMinTime="08:00:00"
+                slotMaxTime="24:00:00"
+                slotDuration="00:30:00"
+                dateClick={handleDateClick}
+                eventClick={handleEventClick}
+                select={handleSelect}
+                eventTimeFormat={{
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  meridiem: false,
+                  hour12: false
+                }}
+                ref={calendarRef}
+                eventReceive={handleEventReceive}
+              />
+            </div>
+          </div>
         </Box>
       </Paper>
       
-      {/* Add/Edit Event Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          {currentEvent && currentEvent.id.startsWith('new-') 
-            ? t('schedule.addSchedule') 
-            : t('schedule.editSchedule')}
-        </DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12} md={4}>
-              <FormControl fullWidth>
-                <InputLabel id="dialog-movie-label">{t('schedule.movie')}</InputLabel>
-                <Select
-                  labelId="dialog-movie-label"
-                  value={selectedMovie}
-                  onChange={handleMovieChange}
-                  label={t('schedule.movie')}
-                >
-                  {movies.map(movie => (
-                    <MenuItem key={movie.id} value={movie.id.toString()}>{movie.title}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            
-            <Grid item xs={12} md={4}>
-              <FormControl fullWidth>
-                <InputLabel id="dialog-cinema-label">{t('schedule.cinema')}</InputLabel>
-                <Select
-                  labelId="dialog-cinema-label"
-                  value={selectedCinema}
-                  onChange={handleCinemaChange}
-                  label={t('schedule.cinema')}
-                >
-                  {cinemas.map(cinema => (
-                    <MenuItem key={cinema.id} value={cinema.id.toString()}>{cinema.name}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            
-            <Grid item xs={12} md={4}>
-              <FormControl fullWidth>
-                <InputLabel id="dialog-room-label">{t('schedule.room')}</InputLabel>
-                <Select
-                  labelId="dialog-room-label"
-                  value={selectedRoom}
-                  onChange={handleRoomChange}
-                  label={t('schedule.room')}
-                  disabled={!selectedCinema}
-                >
-                  {filteredRooms.map(room => (
-                    <MenuItem key={room.id} value={room.id.toString()}>{room.name}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label={t('schedule.date')}
-                type="date"
-                value={selectedDate}
-                onChange={handleDateChange}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label={t('schedule.startTime')}
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label={t('schedule.endTime')}
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label={t('schedule.price')}
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(Number(e.target.value))}
-                InputProps={{ endAdornment: <Typography variant="body2">VND</Typography> }}
-              />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          {!currentEvent?.id.startsWith('new-') && (
-            <Button onClick={handleDeleteEvent} color="error">
+      {deleteDialogOpen && (
+        <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} maxWidth="xs" fullWidth>
+          <DialogTitle>Xác nhận xóa lịch chiếu</DialogTitle>
+          <DialogContent>
+            <Typography>Bạn có chắc muốn xóa lịch chiếu <b>{eventToDelete?.title}</b>?</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDeleteDialogOpen(false)}>{t('schedule.cancel')}</Button>
+            <Button
+              onClick={() => {
+                if (eventToDelete) {
+                  setEvents(events.filter(e => e.id !== eventToDelete.id));
+                }
+                setDeleteDialogOpen(false);
+                setEventToDelete(null);
+              }}
+              color="error"
+              variant="contained"
+            >
               {t('schedule.delete')}
             </Button>
-          )}
-          <Button onClick={() => setDialogOpen(false)}>
-            {t('schedule.cancel')}
-          </Button>
-          <Button onClick={handleSaveEvent} color="primary">
-            {t('schedule.save')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert severity={snackbar.severity} sx={{ width: '100%' }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Container>
   );
 };
