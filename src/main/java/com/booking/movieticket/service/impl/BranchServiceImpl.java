@@ -29,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -160,5 +161,12 @@ public class BranchServiceImpl implements BranchService {
 
         branch.setIsDeleted(isDeleted);
         branchRepository.save(branch);
+    }
+
+    @Override
+    public List<BranchResponse> getAllActiveBranches() {
+        return branchRepository.findAllActiveBranches().stream()
+                .map(branchMapper::convertEntityToBranchResponse)
+                .collect(Collectors.toList());
     }
 }

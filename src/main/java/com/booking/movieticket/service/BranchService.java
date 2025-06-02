@@ -27,4 +27,6 @@ public interface BranchService {
     void deactivateBranch(Long id);
 
     List<String> getAllActiveBranchByCinemaId(Long cinemaId);
+
+    List<BranchResponse> getAllActiveBranches();
 }
