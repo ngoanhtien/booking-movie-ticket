@@ -6,6 +6,7 @@ import com.booking.movieticket.dto.request.admin.create.RoomHasSeatsRequest;
 import com.booking.movieticket.dto.request.admin.create.RoomInformationRequest;
 import com.booking.movieticket.dto.request.admin.update.RoomForUpdateRequest;
 import com.booking.movieticket.dto.response.ApiResponse;
+import com.booking.movieticket.dto.response.admin.BranchResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomDetailResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomNotCompletedCreatedResponse;
 import com.booking.movieticket.service.RoomService;
@@ -99,5 +100,12 @@ public class RoomController {
     public ResponseEntity<ApiResponse<List<String>>> getAllActiveRoomByCinemaId(@PathVariable("branchId") Long branchId) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse<>("Branches fetched successfully.", roomService.getAllActiveRoomByCinemaId(branchId)));
+    }
+
+    @GetMapping("/active/{id}")
+    public ResponseEntity<ApiResponse<List<RoomNotCompletedCreatedResponse>>> getAllActiveBranches(@PathVariable Long id) {
+        List<RoomNotCompletedCreatedResponse> rooms = roomService.getAllActiveRooms(id);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new ApiResponse<>("Active branches fetched successfully.", rooms));
     }
 }

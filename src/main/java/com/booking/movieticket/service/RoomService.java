@@ -5,6 +5,7 @@ import com.booking.movieticket.dto.request.admin.create.GenerateSeatsRequest;
 import com.booking.movieticket.dto.request.admin.create.RoomHasSeatsRequest;
 import com.booking.movieticket.dto.request.admin.create.RoomInformationRequest;
 import com.booking.movieticket.dto.request.admin.update.RoomForUpdateRequest;
+import com.booking.movieticket.dto.response.admin.BranchResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomDetailResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomNotCompletedCreatedResponse;
 import org.springframework.data.domain.Page;
@@ -33,4 +34,6 @@ public interface RoomService {
     void removeRoomHasNoSeats(Long id);
 
     List<String> getAllActiveRoomByCinemaId(Long cinemaId);
+
+    List<RoomNotCompletedCreatedResponse> getAllActiveRooms(Long id);
 }

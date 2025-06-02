@@ -6,6 +6,7 @@ import com.booking.movieticket.dto.request.admin.create.GenerateSeatsRequest;
 import com.booking.movieticket.dto.request.admin.create.RoomHasSeatsRequest;
 import com.booking.movieticket.dto.request.admin.create.RoomInformationRequest;
 import com.booking.movieticket.dto.request.admin.update.RoomForUpdateRequest;
+import com.booking.movieticket.dto.response.admin.BranchResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomDetailResponse;
 import com.booking.movieticket.dto.response.admin.create.RoomNotCompletedCreatedResponse;
 import com.booking.movieticket.entity.Room;
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -259,6 +261,13 @@ public class RoomServiceImpl implements RoomService {
         return roomRepository.findActiveRoomNames(cinemaId);
     }
 
+    @Override
+    public List<RoomNotCompletedCreatedResponse> getAllActiveRooms(Long id) {
+        return roomRepository.findAllActiveRooms(id).stream()
+                .map(roomMapper::convertEntityToRoomNotCompletedCreatedResponse)
+                .collect(Collectors.toList());
+    }
+
     private void updateRoomStatus(Long id, RoomStatus roomStatus) {
         if (id == null) {
             throw new AppException(ErrorCode.ROOM_NOT_FOUND);
@@ -274,4 +283,6 @@ public class RoomServiceImpl implements RoomService {
         room.setRoomStatus(roomStatus);
         roomRepository.save(room);
     }
+
+
 }
