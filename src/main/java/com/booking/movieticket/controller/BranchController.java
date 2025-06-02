@@ -84,9 +84,9 @@ public class BranchController {
                 .body(new ApiResponse<>("Branches fetched successfully.", branchService.getAllActiveBranchByCinemaId(cinemaId)));
     }
 
-    @GetMapping("/active")
-    public ResponseEntity<ApiResponse<List<BranchResponse>>> getAllActiveBranches() {
-        List<BranchResponse> branches = branchService.getAllActiveBranches();
+    @GetMapping("/active/{id}")
+    public ResponseEntity<ApiResponse<List<BranchResponse>>> getAllActiveBranches(@PathVariable Long id) {
+        List<BranchResponse> branches = branchService.getAllActiveBranches(id);
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse<>("Active branches fetched successfully.", branches));
     }

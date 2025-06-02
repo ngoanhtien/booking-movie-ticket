@@ -15,6 +15,6 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
     @Query("SELECT b.name FROM Branch b WHERE b.isDeleted = false AND b.cinema.id = :cinemaId")
     List<String> findActiveBranchNames(@Param("cinemaId") Long cinemaId);
 
-    @Query("SELECT b FROM Branch b WHERE b.isDeleted = false")
-    List<Branch> findAllActiveBranches();
+    @Query("SELECT b FROM Branch b WHERE b.isDeleted = false AND b.cinema.id = :cinemaId")
+    List<Branch> findAllActiveBranches(@Param("cinemaId") Long cinemaId);
 }

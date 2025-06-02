@@ -28,5 +28,5 @@ public interface BranchService {
 
     List<String> getAllActiveBranchByCinemaId(Long cinemaId);
 
-    List<BranchResponse> getAllActiveBranches();
+    List<BranchResponse> getAllActiveBranches(Long cinemaId);
 }

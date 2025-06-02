@@ -164,8 +164,8 @@ public class BranchServiceImpl implements BranchService {
     }
 
     @Override
-    public List<BranchResponse> getAllActiveBranches() {
-        return branchRepository.findAllActiveBranches().stream()
+    public List<BranchResponse> getAllActiveBranches(Long cinemaId) {
+        return branchRepository.findAllActiveBranches(cinemaId).stream()
                 .map(branchMapper::convertEntityToBranchResponse)
                 .collect(Collectors.toList());
     }
