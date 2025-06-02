@@ -27,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -140,5 +141,12 @@ public class CinemaServiceImpl implements CinemaService {
         }
         cinema.setIsDeleted(isDeleted);
         cinemaRepository.save(cinema);
+    }
+
+    @Override
+    public List<CinemaResponse> getAllActiveCinemas() {
+        return cinemaRepository.findAllActiveCinemas().stream()
+                .map(cinemaMapper::convertCinemaToResponse)
+                .collect(Collectors.toList());
     }
 }

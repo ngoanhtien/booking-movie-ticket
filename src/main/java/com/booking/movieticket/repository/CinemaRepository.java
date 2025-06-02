@@ -14,4 +14,7 @@ public interface CinemaRepository extends JpaRepository<Cinema, Long>, JpaSpecif
 
     @Query("SELECT c.name FROM Cinema c WHERE c.isDeleted = false")
     List<String> findActiveCinemaNames();
+
+    @Query("SELECT c FROM Cinema c WHERE c.isDeleted = false")
+    List<Cinema> findAllActiveCinemas();
 }

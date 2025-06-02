@@ -85,4 +85,11 @@ public class CinemaController {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(new ApiResponse<>("List cinema name fetched successfully.", names));
     }
+
+    @GetMapping("/active")
+    public ResponseEntity<ApiResponse<List<CinemaResponse>>> getAllActiveCinemas() {
+        List<CinemaResponse> cinemas = cinemaService.getAllActiveCinemas();
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new ApiResponse<>("Active cinemas fetched successfully.", cinemas));
+    }
 }

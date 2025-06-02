@@ -28,4 +28,6 @@ public interface CinemaService {
     void deactivateCinema(Long id);
 
     List<String> getAllActiveCinemaName();
+
+    List<CinemaResponse> getAllActiveCinemas();
 }
