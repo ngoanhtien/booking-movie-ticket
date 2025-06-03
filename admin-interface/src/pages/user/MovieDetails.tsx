@@ -274,6 +274,7 @@ const MovieDetails: React.FC = () => {
     isLoading: isLoadingShowtimes,
     isError: isErrorShowtimes,
     error: errorShowtimes,
+    refetch: showtimesRefetch,
   } = useQuery<MovieShowtimesResponse, Error>({
     queryKey: ["movieShowtimes", id, formattedSelectedDate],
     queryFn: () => fetchShowtimesByMovie(id as string, formattedSelectedDate),
@@ -361,6 +362,13 @@ const MovieDetails: React.FC = () => {
       refetch();
     }
   }, [id, refetch]);
+
+  React.useEffect(() => {
+    if (selectedDate) {
+      showtimesRefetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate]);
 
   if (isLoading) {
     return (
@@ -1252,6 +1260,155 @@ const MovieDetails: React.FC = () => {
           border: `1px solid ${theme.palette.divider}`,
         }}
       >
+        {/* Thanh chọn ngày thay cho DatePicker */}
+        <Box sx={{ mb: 3 }}>
+          {/* Date selection bar - MoMo style nâng cấp */}
+          <Box
+            sx={{
+              display: 'flex',
+              gap: 2.5,
+              overflowX: 'auto',
+              pb: 2.5,
+              pt: 2,
+              px: 2,
+              alignItems: 'center',
+              minHeight: 100,
+              scrollbarWidth: 'thin',
+              '&::-webkit-scrollbar': { height: 8 },
+              '&::-webkit-scrollbar-thumb': {
+                background: (theme) => theme.palette.divider,
+                borderRadius: 4,
+              },
+              background: (theme) => theme.palette.background.paper,
+              borderRadius: 5,
+              boxShadow: (theme) => `0 6px 32px ${theme.palette.divider}`,
+            }}
+          >
+            {(() => {
+              const now = new Date();
+              return Array.from({ length: 31 }, (_, idx) => {
+                const dateObj = new Date(now);
+                dateObj.setDate(now.getDate() + idx);
+                const day = dateObj.getDate();
+                const month = dateObj.getMonth();
+                const year = dateObj.getFullYear();
+                const isToday = idx === 0;
+                const isSelected =
+                  selectedDate.getDate() === day &&
+                  selectedDate.getMonth() === month &&
+                  selectedDate.getFullYear() === year;
+                const weekday = dateObj
+                  .toLocaleDateString('vi-VN', { weekday: 'short' })
+                  .replace('.', '');
+                let bg = 'white', color = 'text.primary', border = 'divider', boxGlow = '', scale = 1;
+                if (isToday) {
+                  bg = 'linear-gradient(135deg, #ff4e8a 0%, #a166f4 100%)';
+                  color = '#fff';
+                  border = '#fff';
+                  boxGlow = '0 0 0 4px #ffb6e6, 0 8px 32px #a166f4';
+                  scale = isSelected ? 1.09 : 1.06;
+                } else if (isSelected) {
+                  bg = 'linear-gradient(135deg, #3a8dde 0%, #6be0f7 100%)';
+                  color = '#fff';
+                  border = '#fff';
+                  boxGlow = '0 0 0 4px #b6e6ff, 0 8px 32px #3a8dde';
+                  scale = 1.09;
+                } else {
+                  bg = 'white';
+                  color = 'text.primary';
+                  border = 'divider';
+                  boxGlow = '0 2px 8px #f3eaff, 0 1px 2px #e0e0e0 inset';
+                  scale = 1;
+                }
+                return (
+                  <Button
+                    key={dateObj.toISOString()}
+                    variant="outlined"
+                    disableElevation
+                    TouchRippleProps={{
+                      style: {
+                        color: isToday || isSelected ? '#fff' : '#a166f4',
+                        background: isToday
+                          ? 'linear-gradient(135deg, #ff4e8a 0%, #a166f4 100%)'
+                          : isSelected
+                          ? 'linear-gradient(135deg, #3a8dde 0%, #6be0f7 100%)'
+                          : '#f3eaff',
+                        opacity: 0.3,
+                      },
+                    }}
+                    sx={{
+                      minWidth: 72,
+                      width: 72,
+                      height: 90,
+                      flexDirection: 'column',
+                      borderRadius: 4,
+                      fontWeight: 'bold',
+                      fontSize: '1rem',
+                      borderWidth: 2,
+                      borderColor: border,
+                      background: bg,
+                      color: color,
+                      padding: '0 3px',
+                      p: 2,
+                      m: 0,
+                      transition: 'all 0.22s cubic-bezier(.4,2,.6,1)',
+                      position: 'relative',
+                      zIndex: isToday || isSelected ? 2 : 1,
+                      boxShadow: boxGlow,
+                      transform: `scale(${scale})`,
+                      '&:hover': {
+                        background: isToday
+                          ? 'linear-gradient(135deg, #ff4e8a 0%, #a166f4 100%)'
+                          : isSelected
+                          ? 'linear-gradient(135deg, #3a8dde 0%, #6be0f7 100%)'
+                          : 'linear-gradient(135deg, #f3eaff 0%, #e0eaff 100%)',
+                        color: isToday || isSelected ? '#fff' : 'secondary.main',
+                        borderColor: isToday || isSelected ? '#fff' : '#a166f4',
+                        boxShadow: isToday || isSelected ? boxGlow : '0 0 0 4px #e0eaff, 0 8px 32px #f3eaff',
+                        transform: 'scale(1.07)',
+                      },
+                      '&:active': {
+                        filter: 'brightness(0.97)',
+                        transform: 'scale(0.98)',
+                      },
+                      overflow: 'visible',
+                    }}
+                    onClick={() => {
+                      setSelectedDate(dateObj);
+                      setShowShowtimesSection(true);
+                    }}
+                  >
+                    {/* Icon lịch cho hôm nay */}
+                    {isToday && (
+                      <CalendarMonthIcon sx={{ position: 'absolute', top: 7, left: 7, fontSize: 18, color: '#fff', opacity: 0.7, zIndex: 3 }} />
+                    )}
+                    <Typography variant="h3" sx={{ fontWeight: 'bold', lineHeight: 1, fontSize: 32, fontFamily: 'Quicksand, Montserrat, Arial', letterSpacing: 0.5, mt: isToday ? 1.5 : 2 }}>
+                      {day}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        mt: 0.5,
+                        fontWeight: 'bold',
+                        fontSize: 14,
+                        color: isToday || isSelected ? '#fff' : 'text.secondary',
+                        letterSpacing: 0.5,
+                        textTransform: 'uppercase',
+                        opacity: 0.95,
+                        fontFamily: 'Quicksand, Montserrat, Arial',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {isToday ? t('common.today', 'Hôm nay') : weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+                    </Typography>
+                  </Button>
+                );
+              });
+            })()}
+          </Box>
+        </Box>
+        {/* END Thanh chọn ngày */}
+
         <Box
           sx={{
             display: "flex",
@@ -1267,17 +1424,6 @@ const MovieDetails: React.FC = () => {
             <TheatersIcon color="primary" sx={{ mr: 1 }} />
             {t("movies.availableShowtimes", "Available Showtimes")}
           </Typography>
-
-          <TextField
-              type="date"
-              value={formattedSelectedDate}
-              onChange={(e) => {
-                const newDate = new Date(e.target.value);
-                setSelectedDate(newDate);
-                setShowShowtimesSection(true);
-              }}
-              sx={{ width: { xs: "100%", sm: "auto" } }}
-            />
         </Box>
 
         {isLoadingShowtimes && (
@@ -1450,8 +1596,6 @@ const MovieDetails: React.FC = () => {
               </Typography>
             </Box>
           )}
-        {/* Add a prominent button to go to booking page at the bottom of the showtimes section */}
-
       </Paper>
 
       {/* Nút cuộn lên đầu trang */}
