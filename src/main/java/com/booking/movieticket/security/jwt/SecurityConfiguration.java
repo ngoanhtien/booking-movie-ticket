@@ -82,7 +82,6 @@ public class SecurityConfiguration {
                         .requestMatchers("/movie/create").hasRole("ADMIN")
                         .requestMatchers("/movie/update").hasRole("ADMIN")
                         .requestMatchers("/movie/delete/**").hasRole("ADMIN")
-                        .requestMatchers("/room/**").hasRole("ADMIN")
                         .requestMatchers("/showtime/**").hasRole("ADMIN")
                         .requestMatchers("/promotion/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

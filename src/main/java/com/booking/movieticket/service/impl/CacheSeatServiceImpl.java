@@ -13,7 +13,7 @@ public class CacheSeatServiceImpl implements CacheSeatService {
     private final static Cache<String, Map<String, Object>> cache = CacheBuilder.newBuilder()
             .initialCapacity(10)
             .concurrencyLevel(12)
-            .expireAfterWrite(100, TimeUnit.MINUTES)
+            .expireAfterWrite(10, TimeUnit.MINUTES)
             .build();
 
     @Override
