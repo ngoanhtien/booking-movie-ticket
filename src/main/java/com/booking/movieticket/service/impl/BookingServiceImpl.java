@@ -524,19 +524,30 @@ public class BookingServiceImpl implements BookingService {
     @Transactional // Added @Transactional to allow database access
     public void checkSeatCache () {
         Map<String, Map<String, Object>> all = cacheSeatService.getAll();
-
+        long currentTimeMillis = System.currentTimeMillis();
+    List<SeatReservationResponse> seatReservationResponses = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> entry : all.entrySet()) {
             String key = entry.getKey();
             SeatReservationResponse seatReservationResponse = new SeatReservationResponse();
             Map<String, Object> value = entry.getValue();
+            Long timestamp = Long.parseLong(value.get("timestamp").toString());
+
             seatReservationResponse.setUserId(value.get("userId").toString());
-            seatReservationResponse.setTimestamp(Long.parseLong(value.get("timestamp").toString()));
+            seatReservationResponse.setTimestamp(timestamp);
             if (StatusSeat.SELECTED.toString().equals(value.get("status").toString())) {
                 seatReservationResponse.setStatus(StatusSeat.SELECTED);
             }
             seatReservationResponse.setRoomId(Long.parseLong(value.get("roomId").toString()));
             seatReservationResponse.setScheduleId(Long.parseLong(value.get("scheduleId").toString()));
-            messagingTemplate.convertAndSend("/topic/seats", seatReservationResponse); //messagingTemplate;
+            if(currentTimeMillis - timestamp > 600000){
+                cacheSeatService.remove(key);
+                seatReservationResponses.add(seatReservationResponse);
+            }
+        }
+
+        for (SeatReservationResponse response : seatReservationResponses) {
+            response.setStatus(StatusSeat.AVAILABLE);
+            messagingTemplate.convertAndSend("/topic/seats", response); //messagingTemplate;
         }
     }
 }
