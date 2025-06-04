@@ -125,7 +125,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public boolean updatePaymentStatus(String paymentId, String status) {
+    public Booking updatePaymentStatus(String paymentId, String status) {
         log.info("Updating payment status for paymentId: {} to {}", paymentId, status);
         Optional<Booking> byPaymentId = bookingRepository.checkPaymentId(paymentId);
         if (byPaymentId.isPresent()&& (byPaymentId.get().getIsDeleted()==null || !byPaymentId.get().getIsDeleted())) {
@@ -139,10 +139,10 @@ public class PaymentServiceImpl implements PaymentService {
 
             }
             socketPayment(save);
-            return true;
+            return save;
         }
 
-        return false;
+        return null;
     }
 
     private SeatReservationResponse buildSuccessResponse(

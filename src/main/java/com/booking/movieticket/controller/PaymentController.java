@@ -2,7 +2,11 @@ package com.booking.movieticket.controller;
 
 import com.booking.movieticket.dto.request.PaymentRequest;
 import com.booking.movieticket.dto.response.ApiResponse;
+import com.booking.movieticket.dto.response.BookingResponse;
 import com.booking.movieticket.dto.response.QrCodeResponse;
+import com.booking.movieticket.entity.Booking;
+import com.booking.movieticket.service.BookingService;
+import com.booking.movieticket.service.MailSendService;
 import com.booking.movieticket.service.PaymentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ import java.util.regex.Pattern;
 public class PaymentController {
 
     PaymentService paymentService;
+    MailSendService mailSendService;
+    private final BookingService bookingService;
 
     @PostMapping("/generate-qr")
     public ResponseEntity<ApiResponse<?>> generateQrCode(@RequestBody PaymentRequest paymentRequest) {
@@ -56,7 +62,9 @@ public class PaymentController {
         else {
             paymentId = matcher.group();
 
-            boolean updated = paymentService.updatePaymentStatus(paymentId, "PAID");
+            Booking updated = paymentService.updatePaymentStatus(paymentId, "PAID");
+            BookingResponse bookingDetails = bookingService.getBookingDetails(updated.getId());
+            mailSendService.sendSeatMail("ngoanhtien26@gmail.com",bookingDetails);
             return ResponseEntity.ok(new ApiResponse<>("Payment status updated", Map.of("updated", updated)));
         }
     }

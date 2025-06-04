@@ -19,6 +19,7 @@ import com.booking.movieticket.repository.*;
 import com.booking.movieticket.service.BookingService;
 import com.booking.movieticket.service.CacheSeatService;
 import com.booking.movieticket.service.SeatSocketService;
+import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -233,7 +234,7 @@ public class BookingServiceImpl implements BookingService {
                     billFood.setIsDeleted(false);
                     savedBill.getBillFoods().add(billFood);
                     log.debug("Populated BillFood (pre-save Bill again): BillID={}, FoodID={}, Qty={}", savedBill.getId(), food.getId(), quantity);
-                    
+                    billFoods.add(billFood);
                     foodItemsResponse.add(BookingResponse.FoodItem.builder()
                             .name(food.getName())
                             .quantity(quantity)
@@ -347,6 +348,14 @@ public class BookingServiceImpl implements BookingService {
             Bill bill = billRepository.findByBooking(booking)
                 .orElseThrow(() -> new AppException(ErrorCode.BILL_NOT_FOUND, "Bill not found for booking ID: " + bookingId));
 
+            List<Tuple> tuples= billFoodRepository.getAllListBillId(bill.getId());
+            List<BookingResponse.FoodItem> bills = tuples.stream()
+                    .map(t -> new BookingResponse.FoodItem(
+                            t.get("name", String.class),
+                            t.get("quantity", Integer.class),
+                            t.get("price", Double.class)
+                    ))
+                    .collect(Collectors.toList());
             Showtime showtime = booking.getShowtime();
             Schedule schedule = showtime.getSchedule();
             Room room = showtime.getRoom();
@@ -357,16 +366,7 @@ public class BookingServiceImpl implements BookingService {
                     .map(seat -> seat.getSeat().getRowName() + seat.getSeat().getColumnName())
                     .collect(Collectors.<String>toList());
 
-            List<BookingResponse.FoodItem> foodItemsResponse = new ArrayList<>();
-            if (bill.getBillFoods() != null) {
-                foodItemsResponse = bill.getBillFoods().stream()
-                        .map(billFood -> BookingResponse.FoodItem.builder()
-                                .name(billFood.getFood().getName())
-                                .quantity(billFood.getQuantity())
-                                .price(billFood.getFood().getPrice() * billFood.getQuantity())
-                                .build())
-                        .collect(Collectors.<BookingResponse.FoodItem>toList());
-            }
+
             
             return BookingResponse.builder()
                     .bookingId(booking.getId())
@@ -386,7 +386,7 @@ public class BookingServiceImpl implements BookingService {
                             .build())
                     .seats(seatLabels)
                     .totalAmount(booking.getTotalAmount())
-                    .foodItems(foodItemsResponse)
+                    .foodItems(bills)
                     .build();
         } catch (AppException e) {
             log.error("AppException in getBookingDetails: {}", e.getMessage(), e);

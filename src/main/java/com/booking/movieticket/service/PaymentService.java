@@ -2,6 +2,7 @@ package com.booking.movieticket.service;
 
 import com.booking.movieticket.dto.request.PaymentRequest;
 import com.booking.movieticket.dto.response.QrCodeResponse;
+import com.booking.movieticket.entity.Booking;
 
 public interface PaymentService {
     
@@ -25,7 +26,7 @@ public interface PaymentService {
      * @param status Trạng thái thanh toán
      * @return true nếu cập nhật thành công
      */
-    boolean updatePaymentStatus(String paymentId, String status);
+    Booking updatePaymentStatus(String paymentId, String status);
     
     /**
      * Hủy thanh toán khi hết thời gian

@@ -255,20 +255,20 @@
       <div class="info-row">
         <div class="info-card">
           <div class="info-label">Thông tin phim</div>
-          <div class="info-value"><b>Phim:</b> Phim</div>
-          <div class="info-value"><b>Thời gian:</b> 14:30 - 16:42</div>
-          <div class="info-value">Ngày: 2025-05-21</div>
+          <div class="info-value"><b>Phim:</b> [[MovieName]]</div>
+          <div class="info-value"><b>Thời gian:</b> [[TimeMovieStr]]</div>
+          <div class="info-value">Ngày: [[DayMovieStr]]</div>
         </div>
         <div class="info-card r-theater">
           <div class="info-label">Thông tin rạp</div>
-          <div class="info-value"><b>Rạp:</b> Rạp chiếu</div>
-          <div class="info-value"><b>Phòng:</b> Screen 2</div>
+          <div class="info-value"><b>Rạp:</b> cinema</div>
+          <div class="info-value"><b>Phòng:</b> cinema 1</div>
         </div>
       </div>
       <div class="seat-section">
         <div class="info-label">Thông tin ghế</div>
-        <div class="info-value">Số lượng ghế: 2</div>
-        <div class="info-value">Ghế đã chọn: D4, D5</div>
+        <div class="info-value">Số lượng ghế: [[CountSeat]]</div>
+        <div class="info-value">Ghế đã chọn: [[SelectSeats]]</div>
       </div>
       <div class="combo-section">
         <div class="combo-title">Combo đã chọn</div>
@@ -284,7 +284,7 @@
       <div class="payment-section">
         <div class="info-label">Thông tin thanh toán</div>
         <div class="payment-row">
-          Tổng tiền: <span class="total-amount">228.000đ</span>
+          Tổng tiền: <span class="total-amount">[[totalAmount]] </span>
         </div>
         <div class="vat-note">* Giá đã bao gồm thuế VAT</div>
       </div>
@@ -314,21 +314,20 @@
           Thời gian: <span>14:30 - 16:42</span>
         </div>
         <div class="date-row">
-          Thứ 7, 08/02/2025
-        </div>
+          [[DayMovieStr]]        </div>
         <div class="divider"></div>
         <table class="info-table">
           <tr>
             <td>Phòng chiếu</td>
-            <td style="text-align:right;">Screen 2</td>
+            <td style="text-align:right;"> cinema 1</td>
           </tr>
           <tr>
             <td>Số vé</td>
-            <td style="text-align:right;">02</td>
+            <td style="text-align:right;">[[CountSeat]]</td>
           </tr>
           <tr>
             <td>Số ghế</td>
-            <td style="text-align:right;">E12, E13</td>
+            <td style="text-align:right;">[[SelectSeats]]</td>
           </tr>
           <tr>
             <td colspan="2">Thức ăn kèm<br><span style="color:#e1006a;font-weight:500;">1 x OL Combo1 - Sweet 22Oz</span></td>
