@@ -1541,6 +1541,8 @@ const MovieDetails: React.FC = () => {
                                         st.scheduleDate ||
                                         formattedSelectedDate,
                                       movieId: movie.id,
+                                      timeStart: st.scheduleTime,
+                                      movieName: movie.title,
                                     },
                                   }
                                 )

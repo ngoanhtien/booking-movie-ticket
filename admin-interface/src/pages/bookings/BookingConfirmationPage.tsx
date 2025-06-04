@@ -89,6 +89,8 @@ const BookingConfirmationPage: React.FC = () => {
   const ticketTotal =
     bookingState.ticketTotal || bookingState.totalPrice - comboTotal;
 
+    console.log('bookingState', bookingState);
+
   // Local state
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +208,12 @@ const BookingConfirmationPage: React.FC = () => {
       </Container>
     );
   }
+
+  // Lấy foodItems từ bookingResult nếu có
+  const foodItems: Array<{ name: string; quantity: number; price: number; imageUrl?: string }> =
+    (location.state?.bookingResult?.result?.foodItems || location.state?.result?.foodItems) ?? [];
+
+  console.log('foodItems', foodItems);
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -328,12 +336,12 @@ const BookingConfirmationPage: React.FC = () => {
                   </Grid>
                 </Grid>
                 {/* Combo summary if any */}
-                {Object.values(selectedCombos).some((qty) => qty > 0) && (
+                {(foodItems && foodItems.length > 0) ? (
                   <Paper
                     elevation={0}
                     sx={{
                       p: 2,
-                      mb: 3,
+                      mb: 4,
                       bgcolor: alpha(theme.palette.warning.main, 0.05),
                       borderRadius: 2,
                     }}
@@ -344,55 +352,88 @@ const BookingConfirmationPage: React.FC = () => {
                       fontWeight="bold"
                       color="#d81b60"
                     >
-                      Combo đã chọn
+                      Đồ ăn & nước đã chọn
                     </Typography>
                     <List dense>
-                      {Object.entries(selectedCombos).map(([id, qty]) => {
-                        if (!qty) return null;
-                        const combo = comboList.find((c) => c.id === id);
-                        if (!combo) return null;
-                        return (
-                          <ListItem key={id} sx={{ py: 0.5 }}>
+                      {foodItems.map((item: { name: string; quantity: number; price: number; imageUrl?: string }, idx: number) => (
+                        <ListItem key={idx} sx={{ py: 0.5 }}>
+                          {item.imageUrl && (
                             <img
-                              src={combo.image}
-                              alt={combo.name}
-                              style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 6,
-                                marginRight: 12,
-                              }}
+                              src={item.imageUrl}
+                              alt={item.name}
+                              style={{ width: 36, height: 36, borderRadius: 6, marginRight: 12 }}
                             />
-                            <ListItemText
-                              primary={
-                                <>
-                                  <b>{combo.name}</b> x {qty}
-                                </>
-                              }
-                              secondary={
-                                combo.price.toLocaleString("vi-VN") +
-                                "đ / combo"
-                              }
-                            />
-                            <Typography fontWeight="bold" color="#d81b60">
-                              {(combo.price * qty).toLocaleString("vi-VN")}đ
-                            </Typography>
-                          </ListItem>
-                        );
-                      })}
+                          )}
+                          <ListItemText
+                            primary={<><b>{item.name}</b> x {item.quantity}</>}
+                            secondary={item.price.toLocaleString('vi-VN') + 'đ / phần'}
+                          />
+                          <Typography fontWeight="bold" color="#d81b60">
+                            {(item.price * item.quantity).toLocaleString('vi-VN')}đ
+                          </Typography>
+                        </ListItem>
+                      ))}
                     </List>
                     <Divider sx={{ my: 1 }} />
-                    <Box
-                      display="flex"
-                      justifyContent="space-between"
-                      alignItems="center"
-                    >
-                      <Typography fontWeight="bold">Tổng combo:</Typography>
+                    <Box display="flex" justifyContent="space-between" alignItems="center">
+                      <Typography fontWeight="bold">Tổng đồ ăn & nước:</Typography>
                       <Typography fontWeight="bold" color="#d81b60">
-                        {comboTotal.toLocaleString("vi-VN")}đ
+                        {foodItems.reduce((sum: number, item: { price: number; quantity: number }) => sum + item.price * item.quantity, 0).toLocaleString('vi-VN')}đ
                       </Typography>
                     </Box>
                   </Paper>
+                ) : (
+                  // Fallback: selectedCombos như cũ
+                  Object.values(selectedCombos).some((qty) => qty > 0) && (
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 2,
+                        mb: 4,
+                        bgcolor: alpha(theme.palette.warning.main, 0.05),
+                        borderRadius: 2,
+                      }}
+                    >
+                      <Typography
+                        variant="subtitle1"
+                        gutterBottom
+                        fontWeight="bold"
+                        color="#d81b60"
+                      >
+                        Combo đã chọn
+                      </Typography>
+                      <List dense>
+                        {Object.entries(selectedCombos).map(([id, qty]) => {
+                          if (!qty) return null;
+                          const combo = comboList.find((c) => c.id === id);
+                          if (!combo) return null;
+                          return (
+                            <ListItem key={id} sx={{ py: 0.5 }}>
+                              <img
+                                src={combo.image}
+                                alt={combo.name}
+                                style={{ width: 36, height: 36, borderRadius: 6, marginRight: 12 }}
+                              />
+                              <ListItemText
+                                primary={<><b>{combo.name}</b> x {qty}</>}
+                                secondary={combo.price.toLocaleString('vi-VN') + 'đ / combo'}
+                              />
+                              <Typography fontWeight="bold" color="#d81b60">
+                                {(combo.price * qty).toLocaleString('vi-VN')}đ
+                              </Typography>
+                            </ListItem>
+                          );
+                        })}
+                      </List>
+                      <Divider sx={{ my: 1 }} />
+                      <Box display="flex" justifyContent="space-between" alignItems="center">
+                        <Typography fontWeight="bold">Tổng combo:</Typography>
+                        <Typography fontWeight="bold" color="#d81b60">
+                          {comboTotal.toLocaleString('vi-VN')}đ
+                        </Typography>
+                      </Box>
+                    </Paper>
+                  )
                 )}
 
                 <Box
@@ -460,8 +501,26 @@ const BookingConfirmationPage: React.FC = () => {
                         </Grid>
                         <Grid item xs={3}>
                           <Typography variant="subtitle1" gutterBottom fontWeight="bold">Combo đã chọn</Typography>
-                          <Typography variant="body1"><strong>Combo:</strong> {paymentInfo.combo?.name ?? "-"}</Typography>
-                          <Typography variant="body1"><strong>Số lượng:</strong> {paymentInfo.combo?.quantity ?? "-"}</Typography>
+                          <List dense>
+                          {foodItems.map((item: { name: string; quantity: number; price: number; imageUrl?: string }, idx: number) => (
+                            <ListItem key={idx} sx={{ py: 0.5, pl: 0 }}>
+                              {item.imageUrl && (
+                                <img
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  style={{ width: 36, height: 36, borderRadius: 6, marginRight: 12 }}
+                                />
+                              )}
+                              <ListItemText
+                                primary={<><b>{item.name}</b> x {item.quantity}</>}
+                                secondary={item.price.toLocaleString('vi-VN') + 'đ / phần'}
+                              />
+                              <Typography fontWeight="bold" color="#d81b60">
+                                {(item.price * item.quantity).toLocaleString('vi-VN')}đ
+                              </Typography>
+                            </ListItem>
+                          ))}
+                        </List>
                         </Grid>
                       </Grid>
                     </Paper>
@@ -525,7 +584,7 @@ const BookingConfirmationPage: React.FC = () => {
                     </Paper>
 
                     {/* Combo summary if any */}
-                    {Object.values(selectedCombos).some((qty) => qty > 0) && (
+                    {(foodItems && foodItems.length > 0) ? (
                       <Paper
                         elevation={0}
                         sx={{
@@ -541,55 +600,88 @@ const BookingConfirmationPage: React.FC = () => {
                           fontWeight="bold"
                           color="#d81b60"
                         >
-                          Combo đã chọn
+                          Đồ ăn & nước đã chọn
                         </Typography>
                         <List dense>
-                          {Object.entries(selectedCombos).map(([id, qty]) => {
-                            if (!qty) return null;
-                            const combo = comboList.find((c) => c.id === id);
-                            if (!combo) return null;
-                            return (
-                              <ListItem key={id} sx={{ py: 0.5 }}>
+                          {foodItems.map((item: { name: string; quantity: number; price: number; imageUrl?: string }, idx: number) => (
+                            <ListItem key={idx} sx={{ py: 0.5 }}>
+                              {item.imageUrl && (
                                 <img
-                                  src={combo.image}
-                                  alt={combo.name}
-                                  style={{
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: 6,
-                                    marginRight: 12,
-                                  }}
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  style={{ width: 36, height: 36, borderRadius: 6, marginRight: 12 }}
                                 />
-                                <ListItemText
-                                  primary={
-                                    <>
-                                      <b>{combo.name}</b> x {qty}
-                                    </>
-                                  }
-                                  secondary={
-                                    combo.price.toLocaleString("vi-VN") +
-                                    "đ / combo"
-                                  }
-                                />
-                                <Typography fontWeight="bold" color="#d81b60">
-                                  {(combo.price * qty).toLocaleString("vi-VN")}đ
-                                </Typography>
-                              </ListItem>
-                            );
-                          })}
+                              )}
+                              <ListItemText
+                                primary={<><b>{item.name}</b> x {item.quantity}</>}
+                                secondary={item.price.toLocaleString('vi-VN') + 'đ / phần'}
+                              />
+                              <Typography fontWeight="bold" color="#d81b60">
+                                {(item.price * item.quantity).toLocaleString('vi-VN')}đ
+                              </Typography>
+                            </ListItem>
+                          ))}
                         </List>
                         <Divider sx={{ my: 1 }} />
-                        <Box
-                          display="flex"
-                          justifyContent="space-between"
-                          alignItems="center"
-                        >
-                          <Typography fontWeight="bold">Tổng combo:</Typography>
+                        <Box display="flex" justifyContent="space-between" alignItems="center">
+                          <Typography fontWeight="bold">Tổng đồ ăn & nước:</Typography>
                           <Typography fontWeight="bold" color="#d81b60">
-                            {comboTotal.toLocaleString("vi-VN")}đ
+                            {foodItems.reduce((sum: number, item: { price: number; quantity: number }) => sum + item.price * item.quantity, 0).toLocaleString('vi-VN')}đ
                           </Typography>
                         </Box>
                       </Paper>
+                    ) : (
+                      // Fallback: selectedCombos như cũ
+                      Object.values(selectedCombos).some((qty) => qty > 0) && (
+                        <Paper
+                          elevation={0}
+                          sx={{
+                            p: 2,
+                            mb: 4,
+                            bgcolor: alpha(theme.palette.warning.main, 0.05),
+                            borderRadius: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="subtitle1"
+                            gutterBottom
+                            fontWeight="bold"
+                            color="#d81b60"
+                          >
+                            Combo đã chọn
+                          </Typography>
+                          <List dense>
+                            {Object.entries(selectedCombos).map(([id, qty]) => {
+                              if (!qty) return null;
+                              const combo = comboList.find((c) => c.id === id);
+                              if (!combo) return null;
+                              return (
+                                <ListItem key={id} sx={{ py: 0.5 }}>
+                                  <img
+                                    src={combo.image}
+                                    alt={combo.name}
+                                    style={{ width: 36, height: 36, borderRadius: 6, marginRight: 12 }}
+                                  />
+                                  <ListItemText
+                                    primary={<><b>{combo.name}</b> x {qty}</>}
+                                    secondary={combo.price.toLocaleString('vi-VN') + 'đ / combo'}
+                                  />
+                                  <Typography fontWeight="bold" color="#d81b60">
+                                    {(combo.price * qty).toLocaleString('vi-VN')}đ
+                                  </Typography>
+                                </ListItem>
+                              );
+                            })}
+                          </List>
+                          <Divider sx={{ my: 1 }} />
+                          <Box display="flex" justifyContent="space-between" alignItems="center">
+                            <Typography fontWeight="bold">Tổng combo:</Typography>
+                            <Typography fontWeight="bold" color="#d81b60">
+                              {comboTotal.toLocaleString('vi-VN')}đ
+                            </Typography>
+                          </Box>
+                        </Paper>
+                      )
                     )}
                     {/* Payment Details */}
                     <Paper
