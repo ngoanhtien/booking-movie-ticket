@@ -171,6 +171,10 @@ const Register: React.FC = () => {
               <Link to="/login" style={{ textDecoration: 'none', color: 'primary.main', fontSize: '0.875rem' }}>
                 {t('auth.alreadyHaveAccount', 'Already have an account? Sign in')}
               </Link>
+              <br />
+              <Link to="/forgot-password" style={{ textDecoration: 'none', color: 'primary.main', fontSize: '0.875rem' }}>
+                {t('auth.forgotPassword', 'Quên mật khẩu?')}
+              </Link>
             </Grid>
           </Grid>
         </Box>

@@ -176,6 +176,10 @@ const Login: React.FC = () => {
               <Link component={RouterLink} to="/register" variant="body2">
                 {t('auth.register')}
               </Link>
+              <br />
+              <Link component={RouterLink} to="/forgot-password" variant="body2">
+                {t('auth.forgotPassword', 'Quên mật khẩu?')}
+              </Link>
             </Box>
           </Box>
         </Paper>

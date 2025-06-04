@@ -189,94 +189,107 @@ const UserHeader: React.FC = () => {
 
   return (
     <>
-      <AppBar position="static" color="default" elevation={1} sx={{ bgcolor: 'white' }}>
-        <Container maxWidth="lg">
-          <Toolbar disableGutters>
-            {/* Logo and app name */}
-            <Typography
-              variant="h6"
-              noWrap
-              component={RouterLink}
-              to="/"
-              sx={{
-                mr: 2,
-                display: 'flex',
-                fontWeight: 700,
-                color: 'primary.main',
-                textDecoration: 'none',
-              }}
-            >
-              {t('common.appName')}
-            </Typography>
-
+      <AppBar position="sticky" color="transparent" elevation={0}
+        sx={{
+          top: 0,
+          zIndex: 1200,
+          background: 'linear-gradient(90deg, #1565c0 0%, #42a5f5 100%)',
+          boxShadow: '0 8px 32px 0 rgba(25, 118, 210, 0.18)',
+          transition: 'box-shadow 0.3s',
+          px: 0,
+        }}
+      >
+        <Container maxWidth="lg" sx={{ px: { xs: 1, md: 4 } }}>
+          <Toolbar sx={{
+            minHeight: { xs: 72, md: 90 },
+            px: 0,
+            display: 'flex',
+            flexDirection: { xs: 'column', md: 'row' },
+            alignItems: { xs: 'center', md: 'center' },
+            justifyContent: 'space-between',
+          }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', width: { xs: '100%', md: 'auto' }, justifyContent: { xs: 'center', md: 'flex-start' } }}>
+              <Typography
+                variant="h3"
+                noWrap
+                component={RouterLink}
+                to="/"
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  fontWeight: 900,
+                  color: 'white',
+                  textShadow: '0 4px 16px rgba(25,118,210,0.18)',
+                  textDecoration: 'none',
+                  letterSpacing: 3,
+                  fontSize: { xs: '2rem', md: '2.5rem' },
+                  py: 1,
+                  px: 2,
+                  borderRadius: 3,
+                  transition: 'background 0.2s',
+                  '&:hover': {
+                    background: 'rgba(255,255,255,0.08)',
+                  },
+                }}
+              >
+                <Box component="span" sx={{ fontSize: { xs: 36, md: 44 }, mr: 1, display: 'flex', alignItems: 'center' }}>🎬</Box>
+                {t('common.appName')}
+              </Typography>
+            </Box>
             {/* Mobile menu button */}
             {isMobile ? (
               <IconButton
                 size="large"
-                edge="start"
+                edge="end"
                 color="inherit"
                 aria-label="menu"
                 onClick={toggleDrawer(true)}
-                sx={{ ml: 'auto' }}
+                sx={{ ml: 'auto', mt: { xs: 1, md: 0 }, bgcolor: 'rgba(255,255,255,0.12)', color: 'white', borderRadius: 2, transition: 'background 0.2s', '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' } }}
               >
                 <MenuIcon />
               </IconButton>
             ) : (
-              <>
-                {/* Desktop navigation links */}
-                <Box sx={{ flexGrow: 1, display: 'flex' }}>
+              <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <Button
+                  component={RouterLink}
+                  to="/movies"
+                  sx={{ color: 'white', mx: 1.5, fontWeight: 600, borderRadius: 2, px: 2, py: 1, fontSize: '1rem', transition: 'background 0.2s, transform 0.2s', '&:hover': { background: 'rgba(255,255,255,0.10)', transform: 'translateY(-2px) scale(1.04)' } }}
+                >
+                  {t('navigation.movies')}
+                </Button>
+                {isAuthenticated && (
                   <Button
                     component={RouterLink}
-                    to="/movies"
-                    sx={{ color: 'text.primary', mx: 1 }}
+                    to="/booking"
+                    sx={{ color: 'white', mx: 1.5, fontWeight: 600, borderRadius: 2, px: 2, py: 1, fontSize: '1rem', transition: 'background 0.2s, transform 0.2s', '&:hover': { background: 'rgba(255,255,255,0.10)', transform: 'translateY(-2px) scale(1.04)' } }}
                   >
-                    {t('navigation.movies')}
+                    {t('navigation.bookTicket')}
                   </Button>
-                  
-                  {isAuthenticated && (
-                    <Button
-                      component={RouterLink}
-                      to="/booking"
-                      sx={{ color: 'text.primary', mx: 1 }}
-                    >
-                      {t('navigation.bookTicket')}
-                    </Button>
-                  )}
-                </Box>
-
+                )}
                 {/* Right-side items */}
-                <Box sx={{ flexGrow: 0, display: 'flex', alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', ml: 2 }}>
                   {/* Language selector */}
-                  <Box sx={{ mr: 2 }}>
-                    <Tooltip title={t('common.language')}>
-                      <IconButton onClick={handleLanguageMenuOpen} size="small">
-                        <Language />
-                      </IconButton>
-                    </Tooltip>
-                    <Menu
-                      anchorEl={languageAnchorEl}
-                      open={Boolean(languageAnchorEl)}
-                      onClose={handleLanguageMenuClose}
-                      PaperProps={{
-                        sx: { minWidth: 120 }
-                      }}
-                    >
-                      <MenuItem onClick={() => handleLanguageChange('vi')}>
-                        Tiếng Việt
-                      </MenuItem>
-                      <MenuItem onClick={() => handleLanguageChange('en')}>
-                        English
-                      </MenuItem>
-                    </Menu>
-                  </Box>
-
+                  <Tooltip title={t('common.language')}>
+                    <IconButton onClick={handleLanguageMenuOpen} size="small" sx={{ color: 'white', mx: 0.5, bgcolor: 'rgba(255,255,255,0.10)', borderRadius: 2, transition: 'background 0.2s', '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' } }}>
+                      <Language />
+                    </IconButton>
+                  </Tooltip>
+                  <Menu
+                    anchorEl={languageAnchorEl}
+                    open={Boolean(languageAnchorEl)}
+                    onClose={handleLanguageMenuClose}
+                    PaperProps={{ sx: { minWidth: 120 } }}
+                  >
+                    <MenuItem onClick={() => handleLanguageChange('vi')}>Tiếng Việt</MenuItem>
+                    <MenuItem onClick={() => handleLanguageChange('en')}>English</MenuItem>
+                  </Menu>
                   {/* User profile or login/register buttons */}
                   {!isAuthenticated ? (
                     <>
                       <Button
                         component={RouterLink}
                         to="/login"
-                        sx={{ color: 'text.primary', mx: 1 }}
+                        sx={{ color: 'white', mx: 1, fontWeight: 600, borderRadius: 2, px: 2, py: 1, fontSize: '1rem', transition: 'background 0.2s, transform 0.2s', '&:hover': { background: 'rgba(255,255,255,0.18)', transform: 'translateY(-2px) scale(1.04)' } }}
                       >
                         {t('auth.login')}
                       </Button>
@@ -284,7 +297,7 @@ const UserHeader: React.FC = () => {
                         component={RouterLink}
                         to="/register"
                         variant="contained"
-                        sx={{ mx: 1 }}
+                        sx={{ mx: 1, fontWeight: 700, borderRadius: 2, px: 2.5, py: 1, fontSize: '1rem', background: 'white', color: '#1976d2', boxShadow: '0 2px 8px 0 rgba(25,118,210,0.10)', transition: 'background 0.2s, color 0.2s, transform 0.2s', '&:hover': { background: '#e3f2fd', color: '#1565c0', transform: 'translateY(-2px) scale(1.04)' } }}
                       >
                         {t('auth.register')}
                       </Button>
@@ -292,7 +305,7 @@ const UserHeader: React.FC = () => {
                   ) : (
                     <Box>
                       <Tooltip title={t('navigation.profile')}>
-                        <IconButton onClick={handleProfileMenuOpen} size="small">
+                        <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ color: 'white', mx: 0.5, bgcolor: 'rgba(255,255,255,0.10)', borderRadius: 2, transition: 'background 0.2s', '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' } }}>
                           <AccountCircle />
                         </IconButton>
                       </Tooltip>
@@ -300,9 +313,7 @@ const UserHeader: React.FC = () => {
                         anchorEl={profileAnchorEl}
                         open={Boolean(profileAnchorEl)}
                         onClose={handleProfileMenuClose}
-                        PaperProps={{
-                          sx: { width: 220 }
-                        }}
+                        PaperProps={{ sx: { width: 220 } }}
                         transformOrigin={{ horizontal: 'right', vertical: 'top' }}
                         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
                       >
@@ -338,7 +349,7 @@ const UserHeader: React.FC = () => {
                     </Box>
                   )}
                 </Box>
-              </>
+              </Box>
             )}
           </Toolbar>
         </Container>

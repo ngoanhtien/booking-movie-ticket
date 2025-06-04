@@ -23,6 +23,7 @@ import NotificationManagement from './pages/promotions/NotificationManagement';
 import BookingPage from './pages/bookings/BookingPage';
 import MovieFormWrapper from './pages/movies/MovieFormWrapper';
 import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
 import MovieScheduleCalendar from './pages/movies/MovieScheduleCalendar';
 import RoomScheduleCalendar from './pages/rooms/RoomScheduleCalendar';
 import MovieList from './pages/user/MovieList';
@@ -38,6 +39,7 @@ const AppRoutes: React.FC = () => {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
 
       {/* User Routes - Cần đăng nhập và có UserLayout */}
       <Route

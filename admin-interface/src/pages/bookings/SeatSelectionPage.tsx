@@ -190,6 +190,7 @@ const SeatSelectionPage: React.FC = () => {
         setLoading(true);
         // Lấy thông tin phòng chiếu
         const roomRes = await getRoomById(roomId);
+        console.log('roomRes', location.state);
         setRoomInfo(roomRes?.result || roomRes?.data || roomRes);
         setShowtimeInfo({
           scheduleId: parseInt(showtimeId),
@@ -197,7 +198,7 @@ const SeatSelectionPage: React.FC = () => {
           roomName: location.state?.roomName || roomRes?.result?.name || roomRes?.name || "Phòng chiếu",
           branchName: location.state?.branchName || "Rạp chiếu",
           movieName: location.state?.movieName || "Phim",
-          scheduleTime: location.state?.scheduleTime || "",
+          scheduleTime: location.state?.timeStart || "",
           scheduleDate: location.state?.selectedDate || selectedDate || ""
         });
         // Call the real API
@@ -744,17 +745,17 @@ const SeatSelectionPage: React.FC = () => {
         </Typography>
         {showtimeInfo && (
           <Box mt={1}>
-            <Typography variant="h6" color="textSecondary">
+            <Typography variant="h6" fontWeight="bold" style={{color: '#d81b60', fontSize: '1.2rem'}}>
               {showtimeInfo.movieName}
+            </Typography>
+            <Typography variant="h6">
+              Rạp: {roomInfo.branchName}
             </Typography>
             <Typography variant="body1">
               Ngày chiếu: {showtimeInfo.scheduleDate || location.state?.scheduleDate || location.state?.selectedDate || '-'}
             </Typography>
             <Typography variant="body1">
               Giờ bắt đầu: {showtimeInfo.scheduleTime || location.state?.scheduleTime || '-'}
-            </Typography>
-            <Typography variant="body1">
-              Giờ kết thúc: {location.state?.endTime || '-'}
             </Typography>
             <Typography variant="body1">
               Phòng chiếu: {showtimeInfo.roomName || roomInfo?.name || '-'}
